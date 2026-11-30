@@ -28,7 +28,7 @@ for every candidate, with the on-device-only engines measured on a real phone; A
 pendant's own counters do not explain, including what it stored offline.
 - Port the earlier Android bridge, drop everything that uploads ✅ (2026-11-30, `android/`, 56 JVM tests, emulator smoke)
 - Local record as Ogg Opus chunks, never evicted (ADR 0003) ✅ (2026-11-30)
-- First run with a real pendant on an Android phone 📐
+- First run with a real pendant on an Android phone 🚧 (app installed on a Pixel 11 Pro 2026-11-30; pendant not yet connected)
 - Offline-storage sync 📐 (⚠️ `0x12` deletes on firmware < 3.0.21)
 
 ### Phase 2 — Transcription and export 📐
@@ -43,6 +43,10 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-11-30 — First install
+- **Done**: the app is installed on the maintainer's Pixel 11 Pro; the next step is the first
+  pendant run (Phase 1 acceptance starts there). Status: done.
 
 ### 2026-11-30 — Name
 - **Decided**: the app is **Go Ahead** in every language (`res/values/strings.xml` `app_name`,

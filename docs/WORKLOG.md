@@ -3,6 +3,18 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — Installed on a real phone
+
+**Done** — Debug APK of `6fcedfd` (version 0.1.0) installed on the maintainer's Pixel 11 Pro over
+wireless debugging and cold-started (`am start`: ok). Not seen on screen (the phone was locked) and
+not yet paired with a pendant.
+**Decided** — Nothing.
+**Pending** — First real pendant run on that phone: unpair the pendant from the vendor app first,
+turn «Usar el collar» on, read the status line and logcat.
+**Blocked** — Nothing.
+**Notes** — Repository conventions: the worklog does not quote people (public repo); personal
+context stays in `CLAUDE.local.md`.
+
 ## 2026-11-30 — Interface in English and Spanish
 
 **Done** — All user-facing text moved to string resources (English default, `values-es`):
