@@ -1,0 +1,18 @@
+# Eval audio, transcripts and model outputs: other people's voices, never committed
+eval/data/
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+spikes/stt-bench-android/libs/*.aar
+spikes/stt-bench-android/third_party/
+.cxx/
+
+# macOS
+.DS_Store
+
+# Private, never published: maintainer notes and tools that reach private infrastructure
+CLAUDE.local.md
+eval/private/

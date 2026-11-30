@@ -1,0 +1,65 @@
+# Worklog
+
+Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
+in here (see `CLAUDE.md`).
+
+## 2026-11-30 — Repository made public
+
+**Done** — Docs rewritten for a public audience (README, LICENSE MIT, CLAUDE.md, ADRs, research,
+roadmap, this worklog); code comments made neutral ("the user") and references to a private
+predecessor project and its paths removed; a tool that reached private infrastructure moved out
+of the tracked tree. 56 JVM tests green and the bench builds after the scrub. Published with a
+fresh history.
+**Decided** — MIT license; fresh history (roadmap 2026-11-30).
+**Pending** — Nothing new.
+**Blocked** — Nothing.
+**Notes** — Pre-publication history is kept privately by the maintainer.
+
+## 2026-11-30 — whisper.cpp, i8mm and battery on a Pixel 11 Pro
+
+**Done** — whisper.cpp JNI ran on hardware for the first time. On `piece-001` (264.6 s): small
+q5_1 388.7 s (RTF 1.47, 0.6 GB), with an i8mm build 439.5 s (RTF 1.66, identical text); turbo
+q5_0 stopped after 19 min on the same piece (RTF > 4.3, ~0.95 GB). Parakeet on the same piece
+16.8 s (RTF 0.064, 1.7 GB). Battery by batterystats: small 17.6 mAh, Parakeet 3.54 mAh for the
+piece. ML Kit basic still not downloadable. Bench uninstalled from the phone afterwards.
+**Decided** — whisper.cpp discarded on the phone (ADR 0002 verification).
+**Pending** — ML Kit basic; `family` set; first real pendant run.
+**Blocked** — ML Kit basic on Google's pack.
+**Notes** — Battery numbers are Android's power model with the phone on AC and `dumpsys battery
+unplug` simulated, not a fuel-gauge drain; run `dumpsys battery reset` afterwards. The i8mm
+build carries 260 `smmla`/`usmmla` instructions; ggml's q5_1 path does not benefit from them.
+
+## 2026-11-30 — whisper.cpp in the bench, Phase 1 app
+
+**Done** — `spikes/stt-bench-android`: `whisper-cpp` engine (whisper.cpp v1.9.5 via CMake
+FetchContent and JNI, greedy, `-l es`, each piece whole). `android/`: the app — pendant wire
+format, link ledger and recovery ported from an earlier client, the bridge without its uploader,
+a `connectedDevice` foreground service, a boot receiver, `AudioStore` + `OggOpus` (ADR 0003), one
+Compose screen. 56 JVM tests (47 ported, 9 new; one decodes our Ogg with ffmpeg: 3.00 s in,
+3.00 s out). Emulator: switch on → foreground service and «Buscando el collar»; switch off →
+service gone.
+**Decided** — ADR 0003.
+**Pending** — first real pendant run; offline-storage sync.
+**Blocked** — Nothing.
+**Notes** — Toolchain: NDK 29.0.14206865, CMake 3.31.6. The first bench build needs network once
+(FetchContent). Bench APK 46.5 MB.
+
+## 2026-11-30 — ML Kit and Parakeet on a Pixel 11 Pro
+
+**Done** — ML Kit advanced es-ES: 25.2 % WER, 21/28 terms, RTF 0.23. Parakeet: 20.9 %, 18/28,
+RTF 0.055, 2.0 GB. The bench became a foreground service (a back gesture killed the activity)
+and records the stack on failure. `eval/test_score.py` added (4 tests).
+**Decided** — ML Kit advanced does not beat Parakeet: fallback only (ADR 0002).
+**Notes** — ⚠️ `./gradlew -q assembleDebug` twice left a stale APK with exit 0; build with
+`--rerun-tasks` and check the dex before installing. ⚠️ The bench cannot list a directory adb
+created under its external files dir; push files to its root.
+
+## 2026-11-29 — The project and the first measurements
+
+**Done** — Three product proposals; project scaffolded; ADR 0001 (everything on the phone),
+ADR 0002 (measure the recognizer). `eval/`: `ref-345` set (1 056 s of pendant audio, 2 200-word
+reference), `score.py` (WER + 28 key terms), whisper.cpp and sherpa-onnx runners. Desktop
+results: turbo 14.4–16.4 %, Parakeet 19.0 % (13× faster on CPU), small 24.6 %, base 54.1 %.
+`spikes/stt-bench-android` built with ML Kit GenAI Speech and sherpa-onnx.
+**Decided** — ADR 0001, ADR 0002 (proposed). Quality is measured on the desktop (same weights),
+cost and phone-only engines on the phone.

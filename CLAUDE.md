@@ -1,0 +1,46 @@
+# Diga Usted
+
+An Android app that reads an Omi pendant over Bluetooth, keeps the audio on the phone and
+transcribes it on the phone. Not for sale. **This repository is public.**
+
+## Start of every session
+
+1. Read `docs/ROADMAP.md` — current priorities and the latest decisions.
+2. Read the newest 2–3 entries of `docs/WORKLOG.md`.
+3. If a task touches an area with an ADR, read that ADR first (`docs/adr/README.md` is the index).
+4. If `CLAUDE.local.md` exists, read it: the maintainer's private notes (never committed).
+
+## While working
+
+- A decision with lasting consequences gets an ADR (`docs/adr/`), numbered, from `0000-template.md`, added to the index. Accepted ADRs are never edited away: supersede them or add a dated `## Follow-up`.
+- Verify for real: tests, a real phone with a real pendant, the eval harness — never "should work".
+- Secrets are referenced by name, never pasted into the repo.
+
+## End of every session
+
+Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs, commit, push.
+
+## Rules
+
+- ⚠️⚠️ **Public repo: nothing private in a tracked file.** No names of users or third parties, no phone numbers, message ids, private hosts or paths, meeting content, personal quotes. Users are "the users"; private context goes to `CLAUDE.local.md`.
+- Everything in this repo is English. End-user product strings are Mexican Spanish.
+- Keep this file under 7 KB. Long history goes to the worklog; this file keeps one index line per milestone.
+- ⚠️⚠️ **Nothing leaves the phone unless the user exports it** (ADR 0001): no backend, no cloud STT, no analytics that carry content.
+- ⚠️⚠️ **A model is chosen by measurement on pendant audio, never by a model card** (`eval/README.md`).
+- ⚠️ The product name is never explained in the product or in the docs.
+
+## Current state — index
+
+- 🚧 Phase 0, choosing the recognizer: `eval/` + `docs/research/01-on-device-stt-android.md`. Parakeet TDT v3 int8 (ADR 0002): 20.9 % WER, 1 h ≈ 3.5 min and ≈ 48 mAh on a Pixel 11 Pro. whisper.cpp is too slow on a phone; ML Kit advanced 25.2 %, fallback only; ML Kit basic unmeasured.
+- 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Built and emulator-tested; never run with a real pendant.
+
+## Build and run
+
+- Eval (desktop): `eval/README.md`; tests `cd eval && python3 -m unittest -q test_score`. Audio under `eval/data/` is gitignored and never committed.
+- App: `android/README.md`. Phone bench: `spikes/stt-bench-android/README.md`. ⚠️ Build with `--rerun-tasks` and check the dex; `-q` builds left a stale APK twice.
+
+## Gotchas
+
+- ⚠️⚠️ The vendor's Omi app empties the pendant's offline memory into its cloud if it connects first. The pendant must not stay paired to it.
+- ⚠️ Whisper transcribes a whole conversation far better than 0.5–7 s VAD cuts (WER 20.5 % → 14.0 % on the same audio). Transcribe per conversation, not per cut.
+- ⚠️ Pendant firmware ≥ 3.0.21 stores offline audio as a ring; older firmware as files, where command `0x12` DELETES a file.
