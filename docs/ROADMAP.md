@@ -51,6 +51,8 @@ Newest first. Every idea, decision, plan or "for later" is recorded here the sam
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
 ### 2026-11-30 — Phase 2: transcription on the phone
+- **Done**: 0.2.0 shipped to the users as a GitHub pre-release APK (sideload, debug key); later
+  versions must keep the same signing key or the update will not install over it. Status: done.
 - **Decided**: transcription is a per-day segment log with a cursor, resumable at any moment;
   conversations are read from it (3 min without speech or a double tap), never stored (ADR 0004).
   Status: done.

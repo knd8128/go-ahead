@@ -21,6 +21,9 @@ closed afterwards (the test audio is private).
 **Decided** — Roadmap 2026-11-30 «Phase 2: transcription on the phone»; ADR 0004.
 **Pending** — Phase 2 on a real phone; the charging job seen running; audio player; `.zip` export.
 **Blocked** — Phone offline over adb; the pendant needs to be in hand.
+**Later** — Version 0.2.0 (versionCode 2) published as a GitHub pre-release, `v0.2.0`, with the
+debug-signed APK (729.5 MB; download link checked, HTTP 200). The link went to both users and the
+repository to one of them; one user's phone model is still unknown.
 **Notes** — The sherpa-onnx AAR and the model are not in git (`android/README.md`). zsh does not
 split `$VAR` into words: use `ANDROID_SERIAL`, not `E="adb -s …"; $E`.
 
