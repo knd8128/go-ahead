@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.liveratti.digausted.pendant.Mute
 import com.liveratti.digausted.pendant.PendantBridge
@@ -152,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Diga Usted", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.main_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
 
             SwitchRow("Usar el collar", enabled.value) { flip(it) }
             Text(
@@ -215,7 +216,7 @@ class MainActivity : ComponentActivity() {
                     title = { Text("¿Olvidar el collar?") },
                     text = {
                         Text(
-                            "Diga Usted deja de conectarse a este collar y apaga «Usar el collar». " +
+                            "Go Ahead deja de conectarse a este collar y apaga «Usar el collar». " +
                                 "Lo que ya se grabó se queda. La próxima vez buscará el collar que esté cerca."
                         )
                     },

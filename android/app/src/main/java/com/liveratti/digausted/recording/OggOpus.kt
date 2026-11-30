@@ -51,7 +51,7 @@ object OggOpus {
 
     /** RFC 7845 §5.2. */
     fun tags(comments: List<String>): ByteArray = ByteArrayOutputStream().apply {
-        val vendor = "Diga Usted".toByteArray(Charsets.UTF_8)
+        val vendor = "Go Ahead".toByteArray(Charsets.UTF_8)
         write("OpusTags".toByteArray(Charsets.US_ASCII))
         le32(vendor.size)
         write(vendor)

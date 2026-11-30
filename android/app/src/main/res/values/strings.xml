@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's name is the same in every language. -->
+    <string name="app_name" translatable="false">Go Ahead</string>
+    <!-- Heading of the main screen. -->
+    <string name="main_title">Go ahead</string>
+</resources>

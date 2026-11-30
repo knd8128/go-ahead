@@ -1,4 +1,4 @@
-# Diga Usted
+# Go Ahead (Diga Usted)
 
 An Android app that reads an Omi pendant over Bluetooth, keeps the audio on the phone and
 transcribes it on the phone. Not for sale. **This repository is public.**
@@ -27,7 +27,7 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 - Keep this file under 7 KB. Long history goes to the worklog; this file keeps one index line per milestone.
 - ⚠️⚠️ **Nothing leaves the phone unless the user exports it** (ADR 0001): no backend, no cloud STT, no analytics that carry content.
 - ⚠️⚠️ **A model is chosen by measurement on pendant audio, never by a model card** (`eval/README.md`).
-- ⚠️ The product name is never explained in the product or in the docs.
+- The app name is **Go Ahead** in every language (`app_name`, not translatable). «Diga usted» is only the Spanish value of the localized `main_title`. Neither is ever explained in the product or the docs.
 
 ## Current state — index
 

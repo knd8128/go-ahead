@@ -3,6 +3,18 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — Go Ahead in every language
+
+**Done** — `app_name` «Go Ahead» (not translatable) for the launcher, both notifications and the
+Ogg vendor tag; main-screen heading from `main_title`: «Go ahead» (default) / «Diga usted»
+(`values-es`); `locales_config.xml` (en, es) in the manifest. 56 JVM tests green. Emulator
+(API 36.1): per-app locale en-US shows «Go ahead», es-MX shows «Diga usted»; `aapt2 dump
+badging` gives label «Go Ahead» in every locale. Emulator closed and app uninstalled.
+**Decided** — Roadmap 2026-11-30 «Name».
+**Pending** — Remaining UI strings into resources (proposed).
+**Blocked** — Nothing.
+**Notes** — Without `android:localeConfig`, `cmd locale set-app-locales` had no effect.
+
 ## 2026-11-30 — Repository made public
 
 _Later the same day: the repository was renamed `go-ahead` and the README titled «Go Ahead»,

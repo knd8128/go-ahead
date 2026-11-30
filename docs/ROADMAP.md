@@ -44,6 +44,16 @@ in common messaging and storage apps.
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
+### 2026-11-30 — Name
+- **Decided**: the app is **Go Ahead** in every language (`res/values/strings.xml` `app_name`,
+  `translatable="false"`; launcher, notifications, Ogg vendor tag). «Diga usted» is the Spanish
+  value of the localized main-screen heading `main_title` (`values-es`), «Go ahead» in English.
+  The app declares `en` and `es` in `locales_config.xml`, so the language can be picked per app.
+  The repository is `go-ahead`. Status: done.
+- **Proposed**: move the rest of the UI strings (screen, notifications, link sentences) into
+  string resources with an English default and `values-es`; today they are hardcoded Spanish.
+  Status: proposed.
+
 ### 2026-11-30 — Repository made public
 - **Decided**: the repository is public under the MIT license, with a fresh history. Personal
   context (who the users are, the meeting behind `ref-345`, private tools) stays out of tracked

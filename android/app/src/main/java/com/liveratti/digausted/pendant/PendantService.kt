@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import com.liveratti.digausted.MainActivity
+import com.liveratti.digausted.R
 
 /**
  * Keeps the process alive while the pendant streams: a foreground service of type
@@ -52,7 +53,7 @@ class PendantService : Service() {
 
     private fun notification(text: String): Notification = Notification.Builder(this, CHANNEL_ONGOING)
         .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-        .setContentTitle("Diga Usted")
+        .setContentTitle(getString(R.string.app_name))
         .setContentText(text)
         .setOngoing(true)
         .setContentIntent(openApp(this))
@@ -94,7 +95,7 @@ class PendantService : Service() {
                 RESUMED_ID,
                 Notification.Builder(context, CHANNEL_NOTICE)
                     .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-                    .setContentTitle("Diga Usted")
+                    .setContentTitle(context.getString(R.string.app_name))
                     .setContentText("El collar vuelve a grabar.")
                     .setAutoCancel(true)
                     .setContentIntent(openApp(context))

@@ -1,7 +1,7 @@
 # Go Ahead
 
-*Diga Usted* in Spanish, which is the app's name on the phone (its interface is in Mexican
-Spanish).
+The app is called Go Ahead in every language. Its main screen's heading is localized: «Go ahead»
+in English, «Diga usted» in Spanish. The rest of the interface is in Mexican Spanish for now.
 
 An Android app that reads an [Omi](https://www.omi.me/) pendant over Bluetooth Low Energy, keeps
 the audio on the phone, and transcribes it **on the phone**. There is no backend, no cloud
