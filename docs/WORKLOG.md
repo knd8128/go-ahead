@@ -5,6 +5,9 @@ in here (see `CLAUDE.md`).
 
 ## 2026-11-30 — Repository made public
 
+_Later the same day: the repository was renamed `go-ahead` and the README titled «Go Ahead»,
+the English name; the app keeps its Spanish name, «Diga Usted», on the phone._
+
 **Done** — Docs rewritten for a public audience (README, LICENSE MIT, CLAUDE.md, ADRs, research,
 roadmap, this worklog); code comments made neutral ("the user") and references to a private
 predecessor project and its paths removed; a tool that reached private infrastructure moved out

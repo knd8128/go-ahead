@@ -1,4 +1,7 @@
-# Diga Usted
+# Go Ahead
+
+*Diga Usted* in Spanish, which is the app's name on the phone (its interface is in Mexican
+Spanish).
 
 An Android app that reads an [Omi](https://www.omi.me/) pendant over Bluetooth Low Energy, keeps
 the audio on the phone, and transcribes it **on the phone**. There is no backend, no cloud
