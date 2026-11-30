@@ -1,5 +1,7 @@
 package com.liveratti.digausted.pendant
 
+import com.liveratti.digausted.R
+
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -232,11 +234,11 @@ class Mute {
  * drops DURING a mute is still a drop for the health week, but the silence at
  * that moment is the one the user declared.
  */
-enum class Absence(val words: String) {
-    LINKED("Conectado, sin voz"),
-    MUTED("Silenciado por ti"),
-    STOPPED("Detenido en el teléfono"),
-    DROPPED("Sin conexión con el collar");
+enum class Absence(val words: Int) {
+    LINKED(R.string.absence_linked),
+    MUTED(R.string.absence_muted),
+    STOPPED(R.string.absence_stopped),
+    DROPPED(R.string.absence_dropped);
 
     companion object {
         fun at(at: Long, ledger: LinkLedger, mute: Mute): Absence {

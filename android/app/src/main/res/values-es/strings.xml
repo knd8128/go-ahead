@@ -1,4 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Español de México. -->
 <resources>
     <string name="main_title">Diga usted</string>
+    <string name="use_pendant">Usar el collar</string>
+    <string name="bluetooth_denied">Sin permiso de Bluetooth el collar no se puede conectar a este celular.</string>
+    <string name="omi_app_warning">Si el collar está vinculado a la app de Omi, desvincúlalo primero: esa app vacía la memoria del collar.</string>
+    <string name="low_space">Queda poco espacio en el celular para seguir grabando.</string>
+    <string name="recorded_on_phone">Grabado en este celular</string>
+    <string name="no_audio_yet">Todavía no hay audio.</string>
+    <string name="dropped_fragments">Fragmentos perdidos: %1$d</string>
+    <string name="hold_to_mute">Mantener presionado: Silenciar</string>
+    <string name="mute_for">Silenciar por</string>
+    <string name="pendant_label">Collar: %1$s</string>
+    <string name="forget_pendant">Olvidar este collar</string>
+    <string name="forget_title">¿Olvidar el collar?</string>
+    <string name="forget_body">%1$s deja de conectarse a este collar y apaga «%2$s». Lo que ya se grabó se queda. La próxima vez buscará el collar que esté cerca.</string>
+    <string name="forget_confirm">Olvidar el collar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="muted_until">Silenciado hasta las %1$s</string>
+    <string name="resume_recording">Volver a grabar</string>
+    <string name="pendant_gave_up">El collar no contesta. Apaga y vuelve a encender «%1$s» para intentarlo otra vez.</string>
+    <string name="pendant_still_trying">El collar todavía no contesta (intento %1$d).</string>
+    <string name="drops_this_week">Desconexiones esta semana: %1$d</string>
+
+    <string name="status_muted">Silenciado</string>
+    <string name="status_off">Apagado</string>
+    <string name="status_bluetooth_off">El Bluetooth está apagado</string>
+    <string name="status_searching">Buscando el collar</string>
+    <string name="status_connecting">Conectando con el collar</string>
+    <string name="status_recording">Grabando del collar</string>
+    <string name="status_with_battery">%1$s · batería %2$d %%</string>
+
+    <string name="notice_resumed">El collar vuelve a grabar.</string>
+    <string name="channel_ongoing">Collar conectado</string>
+    <string name="channel_notices">Avisos del collar</string>
+
+    <string name="absence_linked">Conectado, sin voz</string>
+    <string name="absence_muted">Silenciado por ti</string>
+    <string name="absence_stopped">Detenido en el teléfono</string>
+    <string name="absence_dropped">Sin conexión con el collar</string>
+
+    <string name="codec_missing">El collar no publica su códec, así que no se puede confirmar Opus.</string>
+    <string name="codec_empty">El códec del collar viene vacío, así que no se puede confirmar Opus.</string>
+    <string name="codec_other">El collar manda el códec %1$d y solo se acepta Opus (%2$d).</string>
 </resources>

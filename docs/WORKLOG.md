@@ -3,6 +3,20 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — Interface in English and Spanish
+
+**Done** — All user-facing text moved to string resources (English default, `values-es`):
+MainActivity, `PendantService` status line, notifications and channels, `Absence` (now a string
+id), `CodecVerdict.Refused` (now a reason enum with a string id and an English log line). Ledger
+reasons and logs switched to English. New `LocalizationTest` (3 tests); 59 JVM tests green.
+Emulator (API 36.1), per-app locale: es-MX shows «Diga usted», «Usar el collar», «Buscando el
+collar» on screen and in the notification; en-US shows «Go ahead», «Use the pendant», «Looking
+for the pendant»; notification title «Go Ahead» in both. Emulator closed, app uninstalled.
+**Decided** — Roadmap 2026-11-30 «Name».
+**Pending** — Nothing new.
+**Blocked** — Nothing.
+**Notes** — Times use the phone's locale now (`HH:mm`), not a fixed es-MX.
+
 ## 2026-11-30 — Go Ahead in every language
 
 **Done** — `app_name` «Go Ahead» (not translatable) for the launcher, both notifications and the

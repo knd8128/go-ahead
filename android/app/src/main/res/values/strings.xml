@@ -1,7 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- English is the default; Mexican Spanish lives in values-es. -->
 <resources>
     <!-- The app's name is the same in every language. -->
     <string name="app_name" translatable="false">Go Ahead</string>
-    <!-- Heading of the main screen. -->
+
+    <!-- Main screen -->
     <string name="main_title">Go ahead</string>
+    <string name="use_pendant">Use the pendant</string>
+    <string name="bluetooth_denied">Without Bluetooth permission the pendant can\'t connect to this phone.</string>
+    <string name="omi_app_warning">If the pendant is paired with the Omi app, unpair it first: that app empties the pendant\'s memory.</string>
+    <string name="low_space">There is little space left on this phone to keep recording.</string>
+    <string name="recorded_on_phone">Recorded on this phone</string>
+    <string name="no_audio_yet">No audio yet.</string>
+    <string name="dropped_fragments">Lost fragments: %1$d</string>
+    <string name="hold_to_mute">Press and hold: Mute</string>
+    <string name="mute_for">Mute for</string>
+    <string name="pendant_label">Pendant: %1$s</string>
+    <string name="forget_pendant">Forget this pendant</string>
+    <string name="forget_title">Forget the pendant?</string>
+    <string name="forget_body">%1$s stops connecting to this pendant and turns off “%2$s”. What was already recorded stays. Next time it will look for the pendant that is nearby.</string>
+    <string name="forget_confirm">Forget the pendant</string>
+    <string name="cancel">Cancel</string>
+    <string name="muted_until">Muted until %1$s</string>
+    <string name="resume_recording">Record again</string>
+    <string name="pendant_gave_up">The pendant isn\'t answering. Turn “%1$s” off and on again to retry.</string>
+    <string name="pendant_still_trying">The pendant still isn\'t answering (attempt %1$d).</string>
+    <string name="drops_this_week">Disconnections this week: %1$d</string>
+
+    <!-- Durations: the units read the same in English and Spanish. -->
+    <string name="duration_minutes" translatable="false">%1$d min</string>
+    <string name="duration_hours_minutes" translatable="false">%1$d h %2$d min</string>
+    <string name="cap_hours" translatable="false">%1$d h</string>
+
+    <!-- Link status: screen and ongoing notification -->
+    <string name="status_muted">Muted</string>
+    <string name="status_off">Off</string>
+    <string name="status_bluetooth_off">Bluetooth is off</string>
+    <string name="status_searching">Looking for the pendant</string>
+    <string name="status_connecting">Connecting to the pendant</string>
+    <string name="status_recording">Recording from the pendant</string>
+    <string name="status_with_battery">%1$s · battery %2$d %%</string>
+
+    <!-- Notifications -->
+    <string name="notice_resumed">The pendant is recording again.</string>
+    <string name="channel_ongoing">Pendant connected</string>
+    <string name="channel_notices">Pendant notices</string>
+
+    <!-- Why a stretch has no audio -->
+    <string name="absence_linked">Connected, no speech</string>
+    <string name="absence_muted">Muted by you</string>
+    <string name="absence_stopped">Stopped on the phone</string>
+    <string name="absence_dropped">No connection to the pendant</string>
+
+    <!-- Codec refusals -->
+    <string name="codec_missing">The pendant doesn\'t publish its codec, so Opus can\'t be confirmed.</string>
+    <string name="codec_empty">The pendant\'s codec is empty, so Opus can\'t be confirmed.</string>
+    <string name="codec_other">The pendant sends codec %1$d and only Opus (%2$d) is accepted.</string>
 </resources>

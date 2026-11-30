@@ -30,7 +30,7 @@ class PendantLinkTest {
     fun `the user's own switch is recorded and is never a drop`() {
         val l = LinkLedger()
         l.up(at = 0)
-        l.down(at = 10 * minute, cause = LinkLedger.Cause.HIS_SWITCH, reason = "detenido en el teléfono")
+        l.down(at = 10 * minute, cause = LinkLedger.Cause.HIS_SWITCH, reason = "stopped on the phone")
         l.up(at = 20 * minute)
         l.down(at = 30 * minute, cause = LinkLedger.Cause.BLUETOOTH_OFF, reason = "Bluetooth apagado")
         l.up(at = 40 * minute)
@@ -146,12 +146,12 @@ class PendantLinkTest {
         assertEquals(1, l.drops(now = 30 * minute))
         // …but the absence of audio at that moment is the USER's declared one.
         assertEquals(Absence.MUTED, Absence.at(25 * minute, l, m))
-        assertEquals("Silenciado por ti", Absence.MUTED.words)
+        assertEquals(R.string.absence_muted, Absence.MUTED.words)
         m.hold(now = 40 * minute, capMinutes = 60)
         assertEquals(Absence.DROPPED, Absence.at(45 * minute, l, m))
         l.up(at = 50 * minute)
         assertEquals(Absence.LINKED, Absence.at(55 * minute, l, m))
-        l.down(at = 60 * minute, cause = LinkLedger.Cause.HIS_SWITCH, reason = "detenido en el teléfono")
+        l.down(at = 60 * minute, cause = LinkLedger.Cause.HIS_SWITCH, reason = "stopped on the phone")
         assertEquals(Absence.STOPPED, Absence.at(65 * minute, l, m))
         // Four absences, four different words.
         assertEquals(4, Absence.values().map { it.words }.toSet().size)

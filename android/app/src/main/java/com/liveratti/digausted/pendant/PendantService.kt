@@ -34,9 +34,9 @@ class PendantService : Service() {
             return START_NOT_STICKY
         }
         channels(this)
-        startForeground(ONGOING_ID, notification(describe(host.status)), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        startForeground(ONGOING_ID, notification(describe(this, host.status)), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         host.onServiceStatus = { s ->
-            val text = describe(s)
+            val text = describe(this, s)
             if (text != lastText) {
                 lastText = text
                 getSystemService(NotificationManager::class.java).notify(ONGOING_ID, notification(text))
@@ -76,16 +76,19 @@ class PendantService : Service() {
             }
         }
 
-        fun describe(s: PendantBridge.Status): String {
-            if (s.mutedUntil != null) return "Silenciado"
-            val link = when (s.link) {
-                PendantBridge.Link.IDLE -> "Apagado"
-                PendantBridge.Link.BLUETOOTH_OFF -> "El Bluetooth está apagado"
-                PendantBridge.Link.SCANNING -> "Buscando el collar"
-                PendantBridge.Link.CONNECTING -> "Conectando con el collar"
-                PendantBridge.Link.CONNECTED -> if (s.ready) "Grabando del collar" else "Conectando con el collar"
-            }
-            return link + (s.battery?.let { " · batería $it %" } ?: "")
+        /** The link in one line, for the screen and the ongoing notification. */
+        fun describe(context: Context, s: PendantBridge.Status): String {
+            if (s.mutedUntil != null) return context.getString(R.string.status_muted)
+            val link = context.getString(statusText(s))
+            return s.battery?.let { context.getString(R.string.status_with_battery, link, it) } ?: link
+        }
+
+        fun statusText(s: PendantBridge.Status): Int = when (s.link) {
+            PendantBridge.Link.IDLE -> R.string.status_off
+            PendantBridge.Link.BLUETOOTH_OFF -> R.string.status_bluetooth_off
+            PendantBridge.Link.SCANNING -> R.string.status_searching
+            PendantBridge.Link.CONNECTING -> R.string.status_connecting
+            PendantBridge.Link.CONNECTED -> if (s.ready) R.string.status_recording else R.string.status_connecting
         }
 
         /** The mute ended by its cap: the one moment that owes a visible signal. */
@@ -96,7 +99,7 @@ class PendantService : Service() {
                 Notification.Builder(context, CHANNEL_NOTICE)
                     .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
                     .setContentTitle(context.getString(R.string.app_name))
-                    .setContentText("El collar vuelve a grabar.")
+                    .setContentText(context.getString(R.string.notice_resumed))
                     .setAutoCancel(true)
                     .setContentIntent(openApp(context))
                     .build(),
@@ -105,8 +108,8 @@ class PendantService : Service() {
 
         private fun channels(context: Context) {
             val m = context.getSystemService(NotificationManager::class.java)
-            m.createNotificationChannel(NotificationChannel(CHANNEL_ONGOING, "Collar conectado", NotificationManager.IMPORTANCE_LOW))
-            m.createNotificationChannel(NotificationChannel(CHANNEL_NOTICE, "Avisos del collar", NotificationManager.IMPORTANCE_DEFAULT))
+            m.createNotificationChannel(NotificationChannel(CHANNEL_ONGOING, context.getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_LOW))
+            m.createNotificationChannel(NotificationChannel(CHANNEL_NOTICE, context.getString(R.string.channel_notices), NotificationManager.IMPORTANCE_DEFAULT))
         }
 
         private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(

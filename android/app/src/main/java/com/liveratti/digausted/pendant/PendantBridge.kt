@@ -64,7 +64,7 @@ class PendantBridge(
     data class Status(
         val link: Link = Link.IDLE,
         val battery: Int? = null,
-        val codecRefusal: String? = null,
+        val codecRefusal: CodecVerdict.Refused? = null,
         val mutedUntil: Long? = null,
         val framesForwarded: Int = 0,
         val lostNotifications: Int = 0,
@@ -173,7 +173,7 @@ class PendantBridge(
         stopScan()
         flushAndCut()
         if (status.link == Link.CONNECTED) {
-            recordDown(LinkLedger.Cause.HIS_SWITCH, "detenido en el teléfono")
+            recordDown(LinkLedger.Cause.HIS_SWITCH, "stopped on the phone")
         }
         gatt?.disconnect()
         gatt?.close()
@@ -342,7 +342,7 @@ class PendantBridge(
         val wasUp = everUp
         handler.removeCallbacks(readinessCheck)
         flushAndCut()
-        val reason = if (bluetoothOff) "Bluetooth apagado en el teléfono" else "GATT $gattStatus"
+        val reason = if (bluetoothOff) "Bluetooth off on the phone" else "GATT $gattStatus"
         if (wasUp) {
             recordDown(LinkLedger.classify(stopping, relinking, bluetoothOff), reason)
         } else {
@@ -426,7 +426,7 @@ class PendantBridge(
         stopScan()
         if (gatt != null) {
             flushAndCut()
-            if (status.link == Link.CONNECTED) recordDown(LinkLedger.Cause.BLUETOOTH_OFF, "Bluetooth apagado en el teléfono")
+            if (status.link == Link.CONNECTED) recordDown(LinkLedger.Cause.BLUETOOTH_OFF, "Bluetooth off on the phone")
             gatt?.close()
             clearLink()
         }
@@ -489,7 +489,7 @@ class PendantBridge(
     private fun refuse(verdict: CodecVerdict.Refused) {
         codecAccepted = false
         Log.w(TAG, "codec refused: ${verdict.reason}")
-        publish(status.copy(codecRefusal = verdict.reason))
+        publish(status.copy(codecRefusal = verdict))
     }
 
     /** Returns whether a subscription was put in line. */

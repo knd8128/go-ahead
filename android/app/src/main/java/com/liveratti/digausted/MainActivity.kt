@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.liveratti.digausted.pendant.Mute
+import com.liveratti.digausted.pendant.Omi
 import com.liveratti.digausted.pendant.PendantBridge
 import com.liveratti.digausted.pendant.PendantHost
 import com.liveratti.digausted.pendant.PendantService
@@ -73,7 +74,7 @@ class MainActivity : ComponentActivity() {
         if (PendantSwitch.PERMISSIONS.all { answers[it] == true }) {
             setEnabled(true)
         } else {
-            message.value = "Sin permiso de Bluetooth el collar no se puede conectar a este celular."
+            message.value = getString(R.string.bluetooth_denied)
         }
     }
 
@@ -155,22 +156,21 @@ class MainActivity : ComponentActivity() {
         ) {
             Text(stringResource(R.string.main_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
 
-            SwitchRow("Usar el collar", enabled.value) { flip(it) }
+            SwitchRow(stringResource(R.string.use_pendant), enabled.value) { flip(it) }
             Text(
-                "Si el collar está vinculado a la app de Omi, desvincúlalo primero: " +
-                    "esa app vacía la memoria del collar.",
+                stringResource(R.string.omi_app_warning),
                 style = MaterialTheme.typography.bodySmall,
             )
             message.value?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (enabled.value) Facts(status.value)
             if (lowSpace.value) {
-                Text("Queda poco espacio en el celular para seguir grabando.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.low_space), color = MaterialTheme.colorScheme.error)
             }
 
             HorizontalDivider()
-            Text("Grabado en este celular", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.recorded_on_phone), style = MaterialTheme.typography.titleMedium)
             if (days.value.isEmpty()) {
-                Text("Todavía no hay audio.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.no_audio_yet), style = MaterialTheme.typography.bodyMedium)
             }
             for ((day, ms) in days.value.take(14)) {
                 Row(Modifier.fillMaxWidth()) {
@@ -180,19 +180,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (dropped.value > 0) {
-                Text("Fragmentos perdidos: ${dropped.value}", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.dropped_fragments, dropped.value), color = MaterialTheme.colorScheme.error)
             }
 
             HorizontalDivider()
-            SwitchRow("Mantener presionado: Silenciar", holdMutes.value) {
+            SwitchRow(stringResource(R.string.hold_to_mute), holdMutes.value) {
                 host.settings.holdMutes = it
                 holdMutes.value = it
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Silenciar por")
+                Text(stringResource(R.string.mute_for))
                 for (minutes in Mute.CAPS) {
                     Text(
-                        if (minutes < 60) "$minutes min" else "${minutes / 60} h",
+                        if (minutes < 60) stringResource(R.string.duration_minutes, minutes) else stringResource(R.string.cap_hours, minutes / 60),
                         color = if (cap.value == minutes) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clickable {
                             host.settings.muteCapMinutes = minutes
@@ -203,9 +203,9 @@ class MainActivity : ComponentActivity() {
             }
 
             pinned.value?.let { which ->
-                Text("Collar: $which", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.pendant_label, which), style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "Olvidar este collar",
+                    stringResource(R.string.forget_pendant),
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.clickable { confirmingForget.value = true }.padding(vertical = 4.dp),
                 )
@@ -213,15 +213,18 @@ class MainActivity : ComponentActivity() {
             if (confirmingForget.value) {
                 AlertDialog(
                     onDismissRequest = { confirmingForget.value = false },
-                    title = { Text("¿Olvidar el collar?") },
+                    title = { Text(stringResource(R.string.forget_title)) },
                     text = {
                         Text(
-                            "Go Ahead deja de conectarse a este collar y apaga «Usar el collar». " +
-                                "Lo que ya se grabó se queda. La próxima vez buscará el collar que esté cerca."
+                            stringResource(
+                                R.string.forget_body,
+                                stringResource(R.string.app_name),
+                                stringResource(R.string.use_pendant),
+                            )
                         )
                     },
-                    confirmButton = { TextButton(onClick = { forget() }) { Text("Olvidar el collar") } },
-                    dismissButton = { TextButton(onClick = { confirmingForget.value = false }) { Text("Cancelar") } },
+                    confirmButton = { TextButton(onClick = { forget() }) { Text(stringResource(R.string.forget_confirm)) } },
+                    dismissButton = { TextButton(onClick = { confirmingForget.value = false }) { Text(stringResource(R.string.cancel)) } },
                 )
             }
         }
@@ -229,13 +232,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Facts(s: PendantBridge.Status) {
-        Text(PendantService.describe(s), style = MaterialTheme.typography.bodyLarge)
-        s.codecRefusal?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text(PendantService.describe(this, s), style = MaterialTheme.typography.bodyLarge)
+        s.codecRefusal?.let { Text(stringResource(it.message, it.codec, Omi.OPUS_20MS), color = MaterialTheme.colorScheme.error) }
         s.mutedUntil?.let { until ->
-            val at = SimpleDateFormat("HH:mm", Locale.forLanguageTag("es-MX")).format(Date(until))
-            Text("Silenciado hasta las $at")
+            val at = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(until))
+            Text(stringResource(R.string.muted_until, at))
             Text(
-                "Volver a grabar",
+                stringResource(R.string.resume_recording),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clickable { host.unmute() }.padding(vertical = 4.dp),
             )
@@ -243,13 +246,13 @@ class MainActivity : ComponentActivity() {
         if (s.link == PendantBridge.Link.CONNECTED && !s.ready) {
             when {
                 s.discoveryGaveUp -> Text(
-                    "El collar no contesta. Apaga y vuelve a encender «Usar el collar» para intentarlo otra vez.",
+                    stringResource(R.string.pendant_gave_up, stringResource(R.string.use_pendant)),
                     color = MaterialTheme.colorScheme.error,
                 )
-                s.discoveryAttempts > 1 -> Text("El collar todavía no contesta (intento ${s.discoveryAttempts}).")
+                s.discoveryAttempts > 1 -> Text(stringResource(R.string.pendant_still_trying, s.discoveryAttempts))
             }
         }
-        Text("Desconexiones esta semana: ${s.dropsThisWeek}", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.drops_this_week, s.dropsThisWeek), style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
@@ -263,6 +266,6 @@ class MainActivity : ComponentActivity() {
 
     private fun duration(ms: Long): String {
         val minutes = ms / 60_000
-        return if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
+        return if (minutes < 60) getString(R.string.duration_minutes, minutes) else getString(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
     }
 }

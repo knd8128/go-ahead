@@ -23,7 +23,7 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 ## Rules
 
 - ⚠️⚠️ **Public repo: nothing private in a tracked file.** No names of users or third parties, no phone numbers, message ids, private hosts or paths, meeting content, personal quotes. Users are "the users"; private context goes to `CLAUDE.local.md`.
-- Everything in this repo is English. End-user product strings are Mexican Spanish.
+- Everything in this repo is English. User-facing text lives only in string resources: English in `res/values`, Mexican Spanish in `res/values-es` (`LocalizationTest` fails on a hardcoded Spanish literal or a missing translation).
 - Keep this file under 7 KB. Long history goes to the worklog; this file keeps one index line per milestone.
 - ⚠️⚠️ **Nothing leaves the phone unless the user exports it** (ADR 0001): no backend, no cloud STT, no analytics that carry content.
 - ⚠️⚠️ **A model is chosen by measurement on pendant audio, never by a model card** (`eval/README.md`).

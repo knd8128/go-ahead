@@ -1,5 +1,7 @@
 package com.liveratti.digausted.pendant
 
+import com.liveratti.digausted.R
+
 import java.util.UUID
 
 /**
@@ -45,7 +47,24 @@ object Omi {
 /** What the codec characteristic said, and whether audio may be subscribed. */
 sealed class CodecVerdict {
     object Accepted : CodecVerdict()
-    data class Refused(val reason: String) : CodecVerdict()
+    /** Why audio was refused; [message] is the user's sentence, [reason] the log line. */
+    data class Refused(val why: Why, val codec: Int = -1) : CodecVerdict() {
+        enum class Why { MISSING, EMPTY, OTHER }
+
+        val message: Int
+            get() = when (why) {
+                Why.MISSING -> R.string.codec_missing
+                Why.EMPTY -> R.string.codec_empty
+                Why.OTHER -> R.string.codec_other
+            }
+
+        val reason: String
+            get() = when (why) {
+                Why.MISSING -> "no codec characteristic; cannot confirm Opus"
+                Why.EMPTY -> "empty codec value; cannot confirm Opus"
+                Why.OTHER -> "codec $codec; only Opus (${Omi.OPUS_20MS}) is accepted"
+            }
+    }
 
     companion object {
         /**
@@ -55,11 +74,11 @@ sealed class CodecVerdict {
          * everything.
          */
         fun of(value: ByteArray?): CodecVerdict {
-            if (value == null) return Refused("el collar no publica su códec; no puedo confirmar Opus")
-            if (value.isEmpty()) return Refused("códec vacío; no puedo confirmar Opus")
+            if (value == null) return Refused(Refused.Why.MISSING)
+            if (value.isEmpty()) return Refused(Refused.Why.EMPTY)
             val codec = value[0].toInt() and 0xFF
             return if (codec == Omi.OPUS_20MS) Accepted
-            else Refused("el collar manda códec $codec y sólo acepto Opus (${Omi.OPUS_20MS})")
+            else Refused(Refused.Why.OTHER, codec)
         }
     }
 }

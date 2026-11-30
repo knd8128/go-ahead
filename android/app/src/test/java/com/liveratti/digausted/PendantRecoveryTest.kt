@@ -205,7 +205,7 @@ class PendantRecoveryTest {
         val screen = code(File("src/main/java/com/liveratti/digausted/MainActivity.kt"))
         assertTrue(host.contains("fun forget("))
         assertTrue(bridge.contains("settings.address = null"))
-        assertTrue(screen.contains("Olvidar este collar"))
+        assertTrue(screen.contains("R.string.forget_pendant"))
         assertTrue(screen.contains("settings.address"))
     }
 

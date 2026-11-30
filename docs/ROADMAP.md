@@ -50,9 +50,10 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
   value of the localized main-screen heading `main_title` (`values-es`), «Go ahead» in English.
   The app declares `en` and `es` in `locales_config.xml`, so the language can be picked per app.
   The repository is `go-ahead`. Status: done.
-- **Proposed**: move the rest of the UI strings (screen, notifications, link sentences) into
-  string resources with an English default and `values-es`; today they are hardcoded Spanish.
-  Status: proposed.
+- **Done**: every user-facing string is a resource, English default and `values-es`: screen,
+  link status, notifications and channels, absence sentences, codec refusals. Bridge and ledger
+  diagnostics (logs, ledger reasons) are English, not user text. `LocalizationTest` walls key
+  parity, placeholders, the name, and any Spanish literal in Kotlin. Status: done.
 
 ### 2026-11-30 — Repository made public
 - **Decided**: the repository is public under the MIT license, with a fresh history. Personal

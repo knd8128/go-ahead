@@ -1,7 +1,7 @@
 # Go Ahead
 
-The app is called Go Ahead in every language. Its main screen's heading is localized: «Go ahead»
-in English, «Diga usted» in Spanish. The rest of the interface is in Mexican Spanish for now.
+The app is called Go Ahead in every language. Its interface is localized: English by default and
+Mexican Spanish on phones set to Spanish, where the main screen's heading reads «Diga usted».
 
 An Android app that reads an [Omi](https://www.omi.me/) pendant over Bluetooth Low Energy, keeps
 the audio on the phone, and transcribes it **on the phone**. There is no backend, no cloud
@@ -20,6 +20,7 @@ be useful to anyone building an offline companion app for a wearable recorder.
 
 | | Status |
 |---|---|
+| Interface in English and Mexican Spanish, chosen by the phone's or the app's language | ✅ built, emulator-tested |
 | Connect to an Omi pendant (Opus codec 21), reassemble packets, survive disconnects | ✅ built, emulator-tested |
 | Store the audio as standard Ogg Opus files, ~30 s each, never evicted ([ADR 0003](docs/adr/0003-audio-is-stored-as-ogg-opus-chunks.md)) | ✅ built, tested |
 | Mute from the pendant (long press), mark the end of a conversation (double tap) | ✅ built |
@@ -27,7 +28,7 @@ be useful to anyone building an offline companion app for a wearable recorder.
 | Transcribe on demand and while charging, on the phone ([ADR 0001](docs/adr/0001-everything-stays-on-the-phone.md)) | 📐 Phase 2 |
 | Export audio (`.ogg`) and text (`.txt`, `.srt`) through the share sheet | 📐 Phase 2 |
 
-The UI is in Spanish; the code and the docs are in English.
+The UI is in English and Mexican Spanish (`res/values`, `res/values-es`); the code and the docs are in English.
 
 ## Which recognizer, and why
 
