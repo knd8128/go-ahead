@@ -23,6 +23,24 @@
     <string name="pendant_still_trying">El collar todavía no contesta (intento %1$d).</string>
     <string name="drops_this_week">Desconexiones esta semana: %1$d</string>
 
+    <string name="tab_today">Hoy</string>
+    <string name="tab_search">Buscar</string>
+    <string name="tab_pendant">Collar</string>
+    <string name="card_listening">Escuchando</string>
+    <string name="card_connected_battery">%1$s conectado · batería %2$d %%</string>
+    <string name="card_connected">%1$s conectado</string>
+    <string name="card_off">Collar apagado</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_turn_on">Activar</string>
+    <string name="yesterday">Ayer</string>
+    <string name="waiting_transcription">En espera de transcribir</string>
+    <string name="search_hint">Buscar en lo que se dijo</string>
+    <string name="range_week">Esta semana</string>
+    <string name="range_month">Este mes</string>
+    <string name="range_all">Todo</string>
+    <string name="search_empty">Todavía no hay nada transcrito.</string>
+    <string name="mute_section">Silenciar</string>
+
     <string name="status_muted">Silenciado</string>
     <string name="status_off">Apagado</string>
     <string name="status_bluetooth_off">El Bluetooth está apagado</string>

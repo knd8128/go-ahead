@@ -44,6 +44,20 @@ in common messaging and storage apps.
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
+### 2026-11-30 — The app takes proposal A's look
+- **Done**: the app uses proposal A's visual system: paper `#F6F5F2`, white cards, accent
+  `#0F6B5E` (soft `#CDE8E2`), Inter for text and Space Grotesk for titles, bundled as variable
+  fonts (OFL, `android/third_party/fonts/`) so nothing is fetched; three tabs, Today / Search /
+  Pendant. Light only. Status: done.
+- **Decided**: places whose feature is not built yet show their empty state, never sample data:
+  Search has the field and range chips and says nothing is transcribed; each recorded day reads
+  «waiting to be transcribed». Transcription card, conversation screen and real search come with
+  Phases 2–3. Status: agreed.
+- **Decided**: the status card's «Pause» turns the pendant off (recorded as stopped on the
+  phone); it is not a mute, so the rule that only the pendant starts a mute stands. Muted → «Record
+  again»; off → «Turn on». Status: agreed.
+- **Proposed**: a dark variant of proposal A, designed, not inverted. Status: proposed.
+
 ### 2026-11-30 — First install
 - **Done**: the app is installed on the maintainer's Pixel 11 Pro; the next step is the first
   pendant run (Phase 1 acceptance starts there). Status: done.

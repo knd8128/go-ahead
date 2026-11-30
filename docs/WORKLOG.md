@@ -3,6 +3,20 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — Proposal A's look on the phone
+
+**Done** — The installed app was the bare Phase 1 screen in default Material (purple, dark); it
+now follows design proposal A: theme (`ui/Theme.kt`), bundled Inter and Space Grotesk, stroke
+icons as vector drawables, tabs Today / Search / Pendant, status card, day cards, settings in
+cards. 17 new strings in `values` and `values-es`. 59 JVM tests green; APK checked for fonts and
+the new classes; installed on the Pixel 11 Pro and seen on screen: Today and Pendant match the
+proposal.
+**Decided** — Roadmap 2026-11-30 «The app takes proposal A's look».
+**Pending** — Search tab not yet seen on the phone (the phone was in use); the first pendant run.
+**Blocked** — Nothing.
+**Notes** — `main_title` is now the activity title (read by accessibility services); the screen
+headings are the tab names.
+
 ## 2026-11-30 — Installed on a real phone
 
 **Done** — Debug APK of `6fcedfd` (version 0.1.0) installed on the maintainer's Pixel 11 Pro over

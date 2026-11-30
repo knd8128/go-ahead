@@ -27,6 +27,25 @@
     <string name="pendant_still_trying">The pendant still isn\'t answering (attempt %1$d).</string>
     <string name="drops_this_week">Disconnections this week: %1$d</string>
 
+    <!-- Tabs and the Today card -->
+    <string name="tab_today">Today</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_pendant">Pendant</string>
+    <string name="card_listening">Listening</string>
+    <string name="card_connected_battery">%1$s connected · battery %2$d %%</string>
+    <string name="card_connected">%1$s connected</string>
+    <string name="card_off">Pendant off</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_turn_on">Turn on</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="waiting_transcription">Waiting to be transcribed</string>
+    <string name="search_hint">Search what was said</string>
+    <string name="range_week">This week</string>
+    <string name="range_month">This month</string>
+    <string name="range_all">All</string>
+    <string name="search_empty">Nothing has been transcribed yet.</string>
+    <string name="mute_section">Mute</string>
+
     <!-- Durations: the units read the same in English and Spanish. -->
     <string name="duration_minutes" translatable="false">%1$d min</string>
     <string name="duration_hours_minutes" translatable="false">%1$d h %2$d min</string>

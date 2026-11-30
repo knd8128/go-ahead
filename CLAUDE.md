@@ -32,7 +32,7 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 ## Current state — index
 
 - 🚧 Phase 0, choosing the recognizer: `eval/` + `docs/research/01-on-device-stt-android.md`. Parakeet TDT v3 int8 (ADR 0002): 20.9 % WER, 1 h ≈ 3.5 min and ≈ 48 mAh on a Pixel 11 Pro. whisper.cpp is too slow on a phone; ML Kit advanced 25.2 %, fallback only; ML Kit basic unmeasured.
-- 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Built and emulator-tested; never run with a real pendant.
+- 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`); never run with a real pendant.
 
 ## Build and run
 
