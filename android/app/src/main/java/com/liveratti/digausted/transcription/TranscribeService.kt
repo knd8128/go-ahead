@@ -1,0 +1,124 @@
+package com.liveratti.digausted.transcription
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import com.liveratti.digausted.MainActivity
+import com.liveratti.digausted.R
+
+/**
+ * «Transcribe now» (ADR 0001): a foreground service with a visible notification, so Android
+ * lets it run with the screen off until the pending audio is done. Type `mediaProcessing` on
+ * Android 15+, `dataSync` before it (the older type for the same kind of work).
+ */
+class TranscribeService : Service() {
+    private val listener: (TranscriptionHost.Status) -> Unit = { s -> notify(s) }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        channel(this)
+        val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        val host = TranscriptionHost.of(this)
+        startForeground(ID, notification(host.status), type)
+        host.listen(listener)
+        host.start(sliceMs = null) { stopSelf() }
+        return START_NOT_STICKY
+    }
+
+    /** Android 15's six-hour limit for this type: stop cleanly, the rest waits for the charger. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w("digausted.transcription", "foreground time limit reached")
+        TranscriptionHost.of(this).cancel()
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        TranscriptionHost.of(this).unlisten(listener)
+        super.onDestroy()
+    }
+
+    private fun notify(s: TranscriptionHost.Status) {
+        getSystemService(NotificationManager::class.java).notify(ID, notification(s))
+    }
+
+    private fun notification(s: TranscriptionHost.Status): Notification {
+        val text = when (s.phase) {
+            TranscriptionHost.Phase.PREPARING_MODEL -> getString(R.string.preparing_model)
+            else -> getString(R.string.transcribing_title)
+        }
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(1000, if (s.totalMs > 0) (s.doneMs * 1000 / s.totalMs).toInt() else 0, s.totalMs == 0L)
+            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .build()
+    }
+
+    companion object {
+        private const val CHANNEL = "transcription"
+        private const val ID = 10
+
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, TranscribeService::class.java))
+        }
+
+        private fun channel(context: Context) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL, context.getString(R.string.channel_transcription), NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+    }
+}
+
+/**
+ * The charging half of ADR 0001: while the phone charges, a job drains whatever is pending, a
+ * slice of [SLICE_MS] at a time (a plain job gets about ten minutes). Transcription resumes
+ * where it stopped, so slices add up; the job comes back every [PERIOD_MS] while there is work.
+ */
+class ChargingJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        val host = TranscriptionHost.of(this)
+        host.start(sliceMs = SLICE_MS) { _ -> jobFinished(params, false) }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        TranscriptionHost.of(this).cancel()
+        return true
+    }
+
+    companion object {
+        private const val ID = 2
+        const val SLICE_MS = 8 * 60_000L
+        private const val PERIOD_MS = 30 * 60_000L
+
+        /** Idempotent: leaves an already scheduled job alone so its period is not reset. */
+        fun schedule(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            if (scheduler.getPendingJob(ID) != null) return
+            val job = JobInfo.Builder(ID, ComponentName(context, ChargingJob::class.java))
+                .setRequiresCharging(true)
+                .setPersisted(true)
+                .setPeriodic(PERIOD_MS)
+                .build()
+            scheduler.schedule(job)
+        }
+    }
+}

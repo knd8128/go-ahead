@@ -8,3 +8,4 @@ superseded by a new ADR, and the status notes it here.
 | 0001 | [Everything stays on the phone; transcription runs on demand and while charging](0001-everything-stays-on-the-phone.md) | accepted |
 | 0002 | [The recognizer is chosen by measurement on pendant audio](0002-the-recognizer-is-chosen-by-measurement.md) | proposed |
 | 0003 | [Pendant audio is stored as Ogg Opus chunks, never evicted](0003-audio-is-stored-as-ogg-opus-chunks.md) | accepted |
+| 0004 | [Transcription is a resumable per-day segment log; conversations are read from it](0004-transcription-is-a-resumable-segment-log.md) | accepted |

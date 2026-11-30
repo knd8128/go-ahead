@@ -61,4 +61,25 @@
     <string name="codec_missing">El collar no publica su códec, así que no se puede confirmar Opus.</string>
     <string name="codec_empty">El códec del collar viene vacío, así que no se puede confirmar Opus.</string>
     <string name="codec_other">El collar manda el códec %1$d y solo se acepta Opus (%2$d).</string>
+
+    <!-- Transcripción (fase 2) -->
+    <string name="transcribing_title">Transcribiendo en el celular</string>
+    <string name="transcribing_progress">%1$s de %2$s</string>
+    <string name="preparing_model">Preparando el modelo de voz</string>
+    <string name="waiting_amount">%1$s en espera de transcribir</string>
+    <string name="transcribe_note">Sin internet. Si no lo pides, sigue mientras carga.</string>
+    <string name="transcribe_now">Transcribir ahora</string>
+    <string name="model_missing">El modelo de voz no está en este celular, así que todavía no se puede transcribir.</string>
+    <string name="transcription_failed">La transcripción se detuvo. Lo intentará de nuevo mientras carga.</string>
+    <string name="all_transcribed">Todo está transcrito.</string>
+    <string name="conversations">Conversaciones</string>
+    <string name="no_speech_day">Transcrito, sin voz.</string>
+    <string name="conversation_meta">%1$s · transcrito en el celular</string>
+    <string name="no_speech_gap">[sin voz · %1$s]</string>
+    <string name="quote_preview">«%1$s»</string>
+    <string name="export_audio">Exportar audio</string>
+    <string name="export_text">Exportar texto</string>
+    <string name="back">Atrás</string>
+    <string name="search_nothing_found">No se encontró nada.</string>
+    <string name="channel_transcription">Transcripción</string>
 </resources>

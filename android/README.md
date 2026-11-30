@@ -1,7 +1,15 @@
-# Diga Usted — Android app
+# Go Ahead — Android app
 
-Phase 1: the Omi pendant's BLE link (ported from an earlier, unpublished Android client, uploads removed) and
-the local record (ADR 0003). One screen: «Usar el collar», the link's facts, minutes per day.
+The Omi pendant's BLE link (ported from an earlier, unpublished Android client, uploads removed),
+the local record (ADR 0003), and transcription on the phone with export (ADR 0004). Tabs Today /
+Search / Pendant; a conversation opens with its text and «Export audio» / «Export text».
+
+Two things are not in git and must be fetched once:
+
+- `app/libs/sherpa-onnx-2.0.3.aar`, from the sherpa-onnx v2.0.3 GitHub release
+  (sha256 `4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50`).
+- The speech model, ~640 MB: `./fetch-model.sh` (downloads) or `./fetch-model.sh --from <dir>`.
+  Without it the APK builds, but the app says the model is not on the phone.
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug --rerun-tasks > build.log 2>&1   # never trust -q builds
@@ -13,7 +21,11 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
   backoff); `PendantBridge.kt` drives the link; `PendantService.kt` is the
   `connectedDevice` foreground service; `PendantHost.kt` owns the bridge.
 - `recording/` — `OggOpus.kt` (RFC 7845 writer), `AudioStore.kt` (durable chunks, `ends.log`).
-- Tests: `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest` and
-  `RecordingTest` (its decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
+- `transcription/` (ADR 0004) — `Transcriber.kt` (runs, cursor, open tail), `TranscriptStore.kt`
+  (per-day segment log), `Conversations.kt` (split rule, search), `Export.kt` (joined Ogg, `.txt`,
+  `.srt`), `OpusDecoder.kt` + `Resampler.kt`, `Parakeet.kt` (sherpa-onnx), `ModelFiles.kt`,
+  `TranscriptionHost.kt`; `TranscribeService.kt` holds «Transcribe now» and `ChargingJob`.
+- Tests: `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
+  `RecordingTest`, `TranscriptionTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
 
 Not built yet: the pendant's offline-storage sync. ⚠️ On firmware < 3.0.21 command `0x12` DELETES a file.

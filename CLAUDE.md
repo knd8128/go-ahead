@@ -32,12 +32,13 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 ## Current state — index
 
 - 🚧 Phase 0, choosing the recognizer: `eval/` + `docs/research/01-on-device-stt-android.md`. Parakeet TDT v3 int8 (ADR 0002): 20.9 % WER, 1 h ≈ 3.5 min and ≈ 48 mAh on a Pixel 11 Pro. whisper.cpp is too slow on a phone; ML Kit advanced 25.2 %, fallback only; ML Kit basic unmeasured.
+- 🚧 Phase 2, transcription and export: `android/.../transcription/`, ADR 0004. Works on the emulator with the bundled model; not yet on a phone, charging job unverified.
 - 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`); never run with a real pendant.
 
 ## Build and run
 
 - Eval (desktop): `eval/README.md`; tests `cd eval && python3 -m unittest -q test_score`. Audio under `eval/data/` is gitignored and never committed.
-- App: `android/README.md`. Phone bench: `spikes/stt-bench-android/README.md`. ⚠️ Build with `--rerun-tasks` and check the dex; `-q` builds left a stale APK twice.
+- App: `android/README.md` (needs the sherpa-onnx AAR and `android/fetch-model.sh` first; APK ≈ 730 MB). Phone bench: `spikes/stt-bench-android/README.md`. ⚠️ Build with `--rerun-tasks` and check the dex; `-q` builds left a stale APK twice.
 
 ## Gotchas
 

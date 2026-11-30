@@ -50,6 +50,10 @@
     <string name="duration_minutes" translatable="false">%1$d min</string>
     <string name="duration_hours_minutes" translatable="false">%1$d h %2$d min</string>
     <string name="cap_hours" translatable="false">%1$d h</string>
+    <string name="duration_minutes_seconds" translatable="false">%1$d min %2$d s</string>
+    <string name="duration_seconds" translatable="false">%1$d s</string>
+    <string name="time_range" translatable="false">%1$s – %2$s · %3$s</string>
+    <string name="day_and_time" translatable="false">%1$s, %2$s</string>
 
     <!-- Link status: screen and ongoing notification -->
     <string name="status_muted">Muted</string>
@@ -75,4 +79,25 @@
     <string name="codec_missing">The pendant doesn\'t publish its codec, so Opus can\'t be confirmed.</string>
     <string name="codec_empty">The pendant\'s codec is empty, so Opus can\'t be confirmed.</string>
     <string name="codec_other">The pendant sends codec %1$d and only Opus (%2$d) is accepted.</string>
+
+    <!-- Transcription (Phase 2) -->
+    <string name="transcribing_title">Transcribing on the phone</string>
+    <string name="transcribing_progress">%1$s of %2$s</string>
+    <string name="preparing_model">Preparing the speech model</string>
+    <string name="waiting_amount">%1$s waiting to be transcribed</string>
+    <string name="transcribe_note">No internet. If you don\'t ask, it carries on while charging.</string>
+    <string name="transcribe_now">Transcribe now</string>
+    <string name="model_missing">The speech model isn\'t on this phone, so nothing can be transcribed yet.</string>
+    <string name="transcription_failed">Transcription stopped. It will try again while charging.</string>
+    <string name="all_transcribed">Everything is transcribed.</string>
+    <string name="conversations">Conversations</string>
+    <string name="no_speech_day">Transcribed, no speech.</string>
+    <string name="conversation_meta">%1$s · transcribed on the phone</string>
+    <string name="no_speech_gap">[no speech · %1$s]</string>
+    <string name="quote_preview">“%1$s”</string>
+    <string name="export_audio">Export audio</string>
+    <string name="export_text">Export text</string>
+    <string name="back">Back</string>
+    <string name="search_nothing_found">Nothing found.</string>
+    <string name="channel_transcription">Transcription</string>
 </resources>

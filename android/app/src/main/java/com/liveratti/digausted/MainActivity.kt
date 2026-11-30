@@ -1,15 +1,21 @@
 package com.liveratti.digausted
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -32,6 +38,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -58,6 +66,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.content.FileProvider
 import androidx.compose.ui.unit.dp
 import com.liveratti.digausted.pendant.Mute
 import com.liveratti.digausted.pendant.Omi
@@ -65,18 +75,26 @@ import com.liveratti.digausted.pendant.PendantBridge
 import com.liveratti.digausted.pendant.PendantHost
 import com.liveratti.digausted.pendant.PendantService
 import com.liveratti.digausted.pendant.PendantSwitch
+import com.liveratti.digausted.transcription.ChargingJob
+import com.liveratti.digausted.transcription.Conversation
+import com.liveratti.digausted.transcription.Conversations
+import com.liveratti.digausted.transcription.Export
+import com.liveratti.digausted.transcription.TranscribeService
+import com.liveratti.digausted.transcription.TranscriptionHost
 import com.liveratti.digausted.ui.GoAheadTheme
 import com.liveratti.digausted.ui.Palette
+import java.io.File
 import java.text.SimpleDateFormat
+import java.time.ZoneId
+import java.util.concurrent.Executors
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
  * The app's three tabs, in the look of design proposal A: Today (the pendant's state and what
- * is recorded on the phone), Search, and Pendant (its settings). Transcription, the conversation
- * view and real search arrive in Phase 2–3 (ADR 0001); until then those places show their empty
- * state, never sample data.
+ * is recorded and transcribed on the phone), Search (over the transcripts), and Pendant (its
+ * settings); a conversation opens over the tabs with its text and its two exports (ADR 0004).
  *
  * ⚠️ Bluetooth is asked for HERE, when the pendant is turned on, and nowhere else. The screen
  * can END a mute but never start one: only the hold on the pendant starts it. «Pause» turns the
@@ -98,6 +116,27 @@ class MainActivity : ComponentActivity() {
     private val pendantName = mutableStateOf(DEFAULT_PENDANT_NAME)
     private val confirmingForget = mutableStateOf(false)
 
+    private lateinit var transcription: TranscriptionHost
+    private val io = Executors.newSingleThreadExecutor()
+    private val tStatus = mutableStateOf(TranscriptionHost.Status())
+    private val pending = mutableStateOf(mapOf<String, Long>())
+    private val conversations = mutableStateOf(mapOf<String, List<Conversation>>())
+    private val modelAvailable = mutableStateOf(true)
+    private val opened = mutableStateOf<Pair<String, Long>?>(null)
+    private var lastPhase = TranscriptionHost.Phase.IDLE
+    private var lastRead = 0L
+    private val onTranscription: (TranscriptionHost.Status) -> Unit = { s ->
+        main.post {
+            tStatus.value = s
+            val now = System.currentTimeMillis()
+            if (s.phase != lastPhase || now - lastRead > 5_000) {
+                lastPhase = s.phase
+                lastRead = now
+                readTranscripts()
+            }
+        }
+    }
+
     private val permissions: List<String> =
         PendantSwitch.PERMISSIONS + if (Build.VERSION.SDK_INT >= 33) listOf("android.permission.POST_NOTIFICATIONS") else emptyList()
 
@@ -117,6 +156,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         title = getString(R.string.main_title)
         host = PendantHost.of(this)
+        transcription = TranscriptionHost.of(this)
+        ChargingJob.schedule(this)
         read()
         setContent { GoAheadTheme { App() } }
     }
@@ -124,13 +165,83 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         host.onStatus = { s -> main.post { status.value = s; counts() } }
+        transcription.listen(onTranscription)
+        tStatus.value = transcription.status
         read()
+        readTranscripts()
         PendantService.sync(this)
     }
 
     override fun onPause() {
         host.onStatus = null
+        transcription.unlisten(onTranscription)
         super.onPause()
+    }
+
+    /** Transcripts and what is still pending, read off the main thread. */
+    private fun readTranscripts() {
+        io.execute {
+            val ends = synchronized(host.store) { host.store.conversationEnds() }
+            val byDay = transcription.transcripts.days().associateWith { day ->
+                Conversations.of(transcription.transcripts.segments(day), ends)
+            }
+            val waiting = transcription.pending().toMap()
+            val model = transcription.models.ready() || transcription.models.bundled()
+            main.post {
+                conversations.value = byDay
+                pending.value = waiting
+                modelAvailable.value = model
+            }
+        }
+    }
+
+    private fun transcribeNow() {
+        TranscribeService.start(this)
+    }
+
+    private fun conversation(key: Pair<String, Long>?): Conversation? =
+        key?.let { (day, start) -> conversations.value[day]?.firstOrNull { it.startMs == start } }
+
+    // -- export --------------------------------------------------------------------------
+
+    private fun exportDir(): File = File(cacheDir, "export").apply {
+        deleteRecursively()
+        mkdirs()
+    }
+
+    private fun uri(f: File): Uri = FileProvider.getUriForFile(this, "$packageName.export", f)
+
+    private fun exportAudio(c: Conversation) {
+        io.execute {
+            val chunks = synchronized(host.store) { host.store.chunks(host.store.dayOf(c.startMs)) }
+            val file = File(exportDir(), Export.baseName(c, ZoneId.systemDefault()) + ".ogg")
+            file.writeBytes(Export.joinOgg(Export.chunksOf(c, chunks)))
+            main.post { share(listOf(file), "audio/ogg") }
+        }
+    }
+
+    private fun exportText(c: Conversation) {
+        io.execute {
+            val zone = ZoneId.systemDefault()
+            val chunks = synchronized(host.store) { host.store.chunks(host.store.dayOf(c.startMs)) }
+            val audioStart = Export.chunksOf(c, chunks).firstOrNull()?.startedAtMs ?: c.startMs
+            val dir = exportDir()
+            val base = Export.baseName(c, zone)
+            val txt = File(dir, "$base.txt").apply { writeText(Export.txt(c, zone)) }
+            val srt = File(dir, "$base.srt").apply { writeText(Export.srt(c, audioStart)) }
+            main.post { share(listOf(txt, srt), "text/*") }
+        }
+    }
+
+    private fun share(files: List<File>, type: String) {
+        val uris = ArrayList(files.map { uri(it) })
+        val send = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.single())
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        }
+        send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, null))
     }
 
     private fun read() {
@@ -188,6 +299,12 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+        val open = conversation(opened.value)
+        if (open != null) {
+            BackHandler { opened.value = null }
+            ConversationScreen(open)
+            return
+        }
         Scaffold(
             containerColor = Palette.Paper,
             bottomBar = {
@@ -247,15 +364,22 @@ class MainActivity : ComponentActivity() {
         }
         if (lowSpace.value) Text(stringResource(R.string.low_space), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
 
-        SectionLabel(stringResource(R.string.recorded_on_phone))
+        TranscriptionCard()
+
+        SectionLabel(stringResource(R.string.conversations))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (days.value.isEmpty()) {
                 Card { Text(stringResource(R.string.no_audio_yet), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
             }
             for ((day, ms) in days.value.take(14)) {
-                Card {
-                    Text("${dayLabel(day)} · ${duration(ms)}", style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
-                    Text(stringResource(R.string.waiting_transcription), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta)
+                Text("${dayLabel(day)} · ${duration(ms)}", style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.padding(top = 4.dp))
+                val list = conversations.value[day].orEmpty()
+                for (c in list.reversed()) ConversationRow(day, c)
+                val waiting = pending.value[day] ?: 0L
+                if (waiting > 0) {
+                    Card { Text(stringResource(R.string.waiting_amount, duration(waiting)), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
+                } else if (list.isEmpty()) {
+                    Card { Text(stringResource(R.string.no_speech_day), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
                 }
             }
         }
@@ -328,6 +452,139 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** What is pending, what is running, and the one action: «Transcribe now». */
+    @Composable
+    private fun TranscriptionCard() {
+        val t = tStatus.value
+        val waiting = pending.value.values.sum()
+        val running = t.phase != TranscriptionHost.Phase.IDLE
+        if (!running && waiting == 0L && !t.failed) return
+        Card {
+            when {
+                t.phase == TranscriptionHost.Phase.PREPARING_MODEL -> {
+                    Text(stringResource(R.string.preparing_model), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+                    Progress(if (t.totalMs > 0) t.doneMs.toFloat() / t.totalMs else null)
+                }
+                running -> {
+                    Text(stringResource(R.string.transcribing_title), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+                    if (t.totalMs > 0) {
+                        Text(stringResource(R.string.transcribing_progress, duration(t.doneMs), duration(t.totalMs)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                    }
+                    Progress(if (t.totalMs > 0) t.doneMs.toFloat() / t.totalMs else null)
+                }
+                !modelAvailable.value -> Text(stringResource(R.string.model_missing), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
+                else -> {
+                    if (t.failed) Text(stringResource(R.string.transcription_failed), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
+                    if (waiting > 0) Text(stringResource(R.string.waiting_amount, duration(waiting)), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+                }
+            }
+            if (modelAvailable.value) {
+                Text(stringResource(R.string.transcribe_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+            if (!running && waiting > 0 && modelAvailable.value) {
+                Button(
+                    onClick = { transcribeNow() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
+                    modifier = Modifier.height(44.dp),
+                ) { Text(stringResource(R.string.transcribe_now), style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+    }
+
+    @Composable
+    private fun Progress(fraction: Float?) {
+        val mod = Modifier.fillMaxWidth().height(6.dp)
+        if (fraction == null) {
+            LinearProgressIndicator(modifier = mod, color = Palette.Accent, trackColor = Palette.AccentSoft)
+        } else {
+            LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = mod, color = Palette.Accent, trackColor = Palette.AccentSoft)
+        }
+    }
+
+    /** «18:05 – 18:22 · 17 min» and the first words, in quotes. Opens the conversation. */
+    @Composable
+    private fun ConversationRow(day: String, c: Conversation, highlight: String? = null) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Palette.Card, RoundedCornerShape(14.dp))
+                .clickable { opened.value = day to c.startMs }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.time_range, clock(c.startMs), clock(c.endMs), duration(c.durationMs)),
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.Meta,
+            )
+            Text(
+                stringResource(R.string.quote_preview, snippet(c.text, highlight)),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Palette.Ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+
+    /** One conversation: its segments with the time from its start, silences, and the two exports. */
+    @Composable
+    private fun ConversationScreen(c: Conversation) {
+        val day = host.store.dayOf(c.startMs)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Palette.Paper)
+                .statusBarsPadding(),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { opened.value = null }) {
+                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = Palette.Ink, modifier = Modifier.size(24.dp))
+                }
+                Column {
+                    Text(stringResource(R.string.day_and_time, dayLabel(day), clock(c.startMs)), style = MaterialTheme.typography.titleLarge, color = Palette.Ink)
+                    Text(stringResource(R.string.conversation_meta, duration(c.durationMs)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                var previousEnd = c.startMs
+                for (seg in c.segments) {
+                    val gap = seg.startMs - previousEnd
+                    if (gap >= Conversations.SHOWN_GAP_MS) {
+                        SegmentLine(previousEnd - c.startMs, stringResource(R.string.no_speech_gap, duration(gap, seconds = true)), Palette.Meta)
+                    }
+                    SegmentLine(seg.startMs - c.startMs, seg.text, Palette.Ink)
+                    previousEnd = seg.endMs
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(onClick = { exportAudio(c) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                    Text(stringResource(R.string.export_audio), style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+                }
+                OutlinedButton(onClick = { exportText(c) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                    Text(stringResource(R.string.export_text), style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SegmentLine(offsetMs: Long, text: String, color: Color) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(elapsed(offsetMs), style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.width(48.dp).padding(top = 3.dp))
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = color, modifier = Modifier.weight(1f))
+        }
+    }
+
     // -- Search --------------------------------------------------------------------------
 
     @Composable
@@ -372,7 +629,29 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        Text(stringResource(R.string.search_empty), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
+        val all = conversations.value
+        if (all.values.all { it.isEmpty() }) {
+            Text(stringResource(R.string.search_empty), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
+            return
+        }
+        if (query.isBlank()) return
+        val since = when (range) {
+            0 -> System.currentTimeMillis() - 7 * DAY_MS
+            1 -> System.currentTimeMillis() - 31 * DAY_MS
+            else -> 0L
+        }
+        val hits = all.flatMap { (day, list) -> list.map { day to it } }
+            .filter { (_, c) -> c.endMs >= since && Conversations.matches(c.text, query) }
+            .sortedByDescending { it.second.startMs }
+        if (hits.isEmpty()) {
+            Text(stringResource(R.string.search_nothing_found), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((day, c) in hits.take(50)) {
+                Text(dayLabel(day), style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.padding(top = 4.dp))
+                ConversationRow(day, c, highlight = query)
+            }
+        }
     }
 
     // -- Pendant -------------------------------------------------------------------------
@@ -519,13 +798,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun duration(ms: Long): String {
+    private fun duration(ms: Long, seconds: Boolean = false): String {
         val minutes = ms / 60_000
-        return if (minutes < 60) getString(R.string.duration_minutes, minutes) else getString(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
+        return when {
+            seconds && minutes == 0L -> getString(R.string.duration_seconds, ms / 1000)
+            seconds && minutes < 60 -> getString(R.string.duration_minutes_seconds, minutes, ms / 1000 % 60)
+            minutes < 60 -> getString(R.string.duration_minutes, minutes.coerceAtLeast(if (ms > 0) 1 else 0))
+            else -> getString(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
+        }
+    }
+
+    private fun clock(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+
+    /** Time from the start of a conversation: «0:12», «4:31», «1:02:07». */
+    private fun elapsed(ms: Long): String {
+        val t = ms.coerceAtLeast(0) / 1000
+        return if (t >= 3600) String.format(Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) else String.format(Locale.US, "%d:%02d", t / 60, t % 60)
+    }
+
+    /** The conversation's opening words, or the words around [query] when it was searched. */
+    private fun snippet(text: String, query: String?): String {
+        val at = if (query.isNullOrBlank()) -1 else Conversations.fold(text).indexOf(Conversations.fold(query.trim()))
+        if (at <= 40) return text.take(160)
+        return "…" + text.substring(at - 40).take(160)
     }
 
     private companion object {
         /** The pendant's advertised name when it has not told us its own yet. */
         const val DEFAULT_PENDANT_NAME = "Omi"
+        const val DAY_MS = 24 * 3_600_000L
     }
 }

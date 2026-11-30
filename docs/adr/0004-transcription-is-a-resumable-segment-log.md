@@ -1,0 +1,73 @@
+# 0004. Transcription is a resumable per-day segment log; conversations are read from it
+
+- **Status:** accepted
+- **Date:** 2026-11-30
+- **Deciders:** maintainer
+- **Related:** [0001](0001-everything-stays-on-the-phone.md), [0002](0002-the-recognizer-is-chosen-by-measurement.md), [0003](0003-audio-is-stored-as-ogg-opus-chunks.md), `android/app/src/main/java/com/liveratti/digausted/transcription/`
+
+## Context
+
+Phase 2 has to turn the stored chunks (ADR 0003) into text on the phone, through two triggers
+(ADR 0001): «Transcribe now» and a job while charging. The pendant streams the whole time it is
+connected, silence included, so a day is not a list of conversations until something listens for
+speech. A run can be stopped at any moment: Android ends a plain job after about ten minutes, the
+user can close the app, the phone can die. The proposed engine (ADR 0002) is Parakeet TDT v3 int8,
+measured with Silero VAD cuts of at most 20 s; it is a 670 MB model and the app has no network.
+
+## Decision
+
+1. **Pipeline:** chunk (Ogg Opus) → MediaExtractor/MediaCodec → 48 kHz PCM → windowed-sinc
+   decimation to 16 kHz → Silero VAD (min silence 0.4 s, max speech 20 s) → Parakeet greedy, 4
+   threads: exactly the configuration measured in Phase 0. Chunks with no hole between them
+   (≤ 1.5 s) are one **run**, fed to one VAD, so speech crossing a chunk boundary is one segment.
+2. **Storage:** `noBackupFilesDir/transcripts/<day>.jsonl`, one segment per line with wall-clock
+   start and end (epoch ms) and text, appended and fsynced one at a time; `<day>.cursor` records
+   audio listened to that held no speech. The day's cursor is the later of the two, so it never
+   disagrees with the segments. A stopped run loses nothing finished and repeats nothing.
+3. **Open tail:** the last run of a day, if it ended less than 2 min ago, is not flushed: speech
+   still open waits and is heard whole on the next run.
+4. **Conversations are not stored.** They are read from the segments: a new one after 3 min with
+   no speech, or after a double tap on the pendant (`ends.log`). Changing the rule re-reads, never
+   migrates.
+5. **Triggers:** «Transcribe now» is a foreground service (`mediaProcessing` on Android 15+,
+   `dataSync` before; Android 15's 6 h limit stops it cleanly). Charging is a persisted periodic
+   **JobScheduler** job (30 min, requires charging) that works in 8 min slices; slices add up
+   because the log resumes. One run at a time, per process.
+6. **The model ships in the APK's assets**, uncompressed, and is copied once to
+   `noBackupFilesDir/models` the first time it is needed (sherpa-onnx loads from a path). The build
+   bundles it when `android/fetch-model.sh` has filled `android/model-assets/` (gitignored).
+7. **Export** joins a conversation's chunks into one Ogg Opus file with the pendant's own packets,
+   filling holes with 20 ms Opus silence frames so the file's clock is the day's clock; text goes
+   out as `.txt` (clock times) and `.srt` (timed against that file), through the share sheet.
+
+## Alternatives considered
+
+- **Transcribe per conversation, whole.** Better for Whisper (14.0 % vs 20.5 % WER), but Parakeet
+  was measured with VAD cuts, and conversations cannot be known before speech is detected.
+- **WorkManager for the charging job.** Adds a dependency and `ACCESS_NETWORK_STATE` to the
+  manifest; its long-running mode needs a foreground service started from the background, which
+  Android 12+ may refuse. A plain job in resumable slices needs neither.
+- **Downloading the model on first use.** Impossible without the INTERNET permission (ADR 0001).
+- **A Play asset pack** (fast-follow or on-demand) would give a real path and avoid the copy;
+  it needs Play distribution, which is not decided. It is the way to drop the copy later.
+- **A database for segments.** No query needs one yet; Phase 3 search scans a few days of text.
+
+## Consequences
+
+- The model is on disk twice (≈ 1.3 GB: APK plus the copy) and the APK is ≈ 730 MB.
+- Conversation boundaries are a pure function of the log, so the 3 min rule can be tuned freely.
+- The pendant's offline sync (Phase 1) will add chunks *before* a day's cursor; when it lands, it
+  must move the cursor back to the earliest synced chunk, or that audio is never transcribed.
+- The timestamps assume the decoded length matches the chunk's name (ADR 0003 derives it from TOC
+  bytes); drift within a run is a few ms.
+
+## Verification
+
+- 2026-11-30: `TranscriptionTest` (10 JVM tests): log and torn line, runs, a sentence across a
+  chunk boundary, stop-and-resume equals one run, open tail, conversation splits, accent-blind
+  search, `.srt`/`.txt`, joined Ogg with silence fill, resampler.
+- 2026-11-30: emulator (API 36.1, arm64), the 729 MB APK; 264.6 s of Spanish meeting audio
+  re-encoded as 30 s Opus chunks: model copied, loaded in 11.7 s, run finished in 86 s; 51
+  segments, 88 % word-sequence agreement with the Phase 0 bench output on the phone; exported Ogg
+  264.62 s; share sheet opens for audio and for text. The charging job is scheduled (periodic,
+  persisted); its run while charging is not verified yet.

@@ -16,3 +16,7 @@ spikes/stt-bench-android/third_party/
 # Private, never published: maintainer notes and tools that reach private infrastructure
 CLAUDE.local.md
 eval/private/
+
+# The speech model and the sherpa-onnx AAR: fetched, never committed (android/README.md)
+android/model-assets/
+android/app/libs/*.aar

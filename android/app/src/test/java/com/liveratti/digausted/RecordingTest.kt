@@ -3,6 +3,7 @@ package com.liveratti.digausted
 import com.liveratti.digausted.pendant.ChunkCutter
 import com.liveratti.digausted.recording.AudioStore
 import com.liveratti.digausted.recording.OggOpus
+import com.liveratti.digausted.recording.OggReader
 import java.io.File
 import java.nio.file.Files
 import java.time.ZoneId
@@ -131,31 +132,3 @@ class RecordingTest {
     }
 }
 
-/** Just enough of an Ogg reader for the tests: pages, flags, granule, packets. */
-object OggReader {
-    class Page(val flags: Int, val granule: Long, val packets: List<ByteArray>)
-
-    fun pages(b: ByteArray): List<Page> {
-        val out = mutableListOf<Page>()
-        var i = 0
-        var carry = java.io.ByteArrayOutputStream()
-        while (i + 27 <= b.size) {
-            check(String(b, i, 4) == "OggS") { "not a page at $i" }
-            val flags = b[i + 5].toInt() and 0xFF
-            var granule = 0L
-            for (k in 0 until 8) granule = granule or ((b[i + 6 + k].toLong() and 0xFF) shl (8 * k))
-            val n = b[i + 26].toInt() and 0xFF
-            val lacing = (0 until n).map { b[i + 27 + it].toInt() and 0xFF }
-            var p = i + 27 + n
-            val packets = mutableListOf<ByteArray>()
-            for (l in lacing) {
-                carry.write(b, p, l)
-                p += l
-                if (l < 255) { packets += carry.toByteArray(); carry = java.io.ByteArrayOutputStream() }
-            }
-            out += Page(flags, granule, packets)
-            i = p
-        }
-        return out
-    }
-}

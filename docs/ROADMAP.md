@@ -6,6 +6,7 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 ## Priorities (2026-11-30)
 
 1. Phase 1 on hardware: a real pendant on an Android phone, then the offline-storage sync.
+   The same session checks Phase 2 on the phone (install the 730 MB APK, transcribe a real day).
 2. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
 3. ML Kit basic, whenever Google delivers its es-ES pack; it only matters as a fallback.
 4. The second user's phone model.
@@ -31,10 +32,15 @@ pendant's own counters do not explain, including what it stored offline.
 - First run with a real pendant on an Android phone 🚧 (app installed on a Pixel 11 Pro 2026-11-30; pendant not yet connected)
 - Offline-storage sync 📐 (⚠️ `0x12` deletes on firmware < 3.0.21)
 
-### Phase 2 — Transcription and export 📐
+### Phase 2 — Transcription and export 🚧
 **Acceptance:** «Transcribir ahora» on a 1 h conversation finishes on the phone with the screen
 off, and the charging job drains a day; export of audio (`.ogg`) and text (`.txt`, `.srt`) opens
 in common messaging and storage apps.
+- Pipeline, segment log, conversations, «Transcribe now», charging job, export ✅ (2026-11-30, ADR 0004, emulator)
+- On a real phone with a real day of pendant audio 📐
+- Charging job seen draining a day 📐
+- Audio player in the conversation screen (the design's scrubber) 📐
+- A day or a range as `.zip` (ADR 0001) 📐
 
 ### Phase 3 — Search, polish and delivery 📐
 **Acceptance:** the users use it for a week and the worklog records what they reported.
@@ -43,6 +49,22 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-11-30 — Phase 2: transcription on the phone
+- **Decided**: transcription is a per-day segment log with a cursor, resumable at any moment;
+  conversations are read from it (3 min without speech or a double tap), never stored (ADR 0004).
+  Status: done.
+- **Decided**: Parakeet runs with exactly the Phase 0 settings (Silero cuts ≤ 20 s, greedy, 4
+  threads); whole-conversation decoding is not used because it was not what was measured. Status: agreed.
+- **Decided**: the charging trigger is a persisted periodic JobScheduler job in 8 min slices, not
+  WorkManager (no extra dependency, no network-state permission, no background FGS start). Status: done.
+- **Decided**: the model rides in the APK's assets and is copied once to private storage (≈ 1.3 GB
+  in total). A Play asset pack would avoid the copy if distribution goes through Play. Status: agreed.
+- **Decided**: search over the transcripts ships now (case- and accent-blind, ranges week / month /
+  all); it was planned for Phase 3 but costs a few lines once the log exists. Status: done.
+- **Noted**: the offline sync must move a day's cursor back to the earliest chunk it adds, or that
+  audio is never transcribed. Status: agreed.
+- **Proposed**: the conversation screen's audio player and the `.zip` export of a day. Status: proposed.
 
 ### 2026-11-30 — The app takes proposal A's look
 - **Done**: the app uses proposal A's visual system: paper `#F6F5F2`, white cards, accent

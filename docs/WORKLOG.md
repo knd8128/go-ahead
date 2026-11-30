@@ -3,6 +3,27 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — Phase 2: transcription and export
+
+**Done** — Ask: move the app's pending work forward. The top items (first pendant run, `family`
+set) need the phone and the pendant in hand, and the phone was offline over wireless debugging, so
+this session built Phase 2 instead. New `transcription/` package (ADR 0004): Opus decode through
+MediaCodec, 48→16 kHz resampler, Silero + Parakeet via sherpa-onnx with the Phase 0 settings,
+per-day segment log with cursor, conversations by silence and double tap, «Transcribe now»
+foreground service, charging JobScheduler job, export of a conversation as one Ogg plus `.txt` and
+`.srt` through the share sheet, search over transcripts. Today shows the transcription card and
+conversations; a conversation opens with timestamps, silences and the two exports. `OggReader`
+moved from the tests to main. 69 JVM tests green (10 new). On the emulator (API 36.1, arm64) with
+the 729 MB APK and 264.6 s of Spanish audio cut into Opus chunks: model copied and loaded (11.7 s),
+transcribed in 86 s, 51 segments, 88 % word agreement with the phone bench; exports open the share
+sheet, the Ogg is 264.62 s; Spanish UI and search checked on screen. App uninstalled and emulator
+closed afterwards (the test audio is private).
+**Decided** — Roadmap 2026-11-30 «Phase 2: transcription on the phone»; ADR 0004.
+**Pending** — Phase 2 on a real phone; the charging job seen running; audio player; `.zip` export.
+**Blocked** — Phone offline over adb; the pendant needs to be in hand.
+**Notes** — The sherpa-onnx AAR and the model are not in git (`android/README.md`). zsh does not
+split `$VAR` into words: use `ANDROID_SERIAL`, not `E="adb -s …"; $E`.
+
 ## 2026-11-30 — Proposal A's look on the phone
 
 **Done** — Ask: the app on the phone did not look like the chosen proposal (this repo is public,
