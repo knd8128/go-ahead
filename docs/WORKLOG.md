@@ -3,6 +3,27 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-01 — Google Drive copy, app side
+
+**Done** — Ask: build the missing app side of the Drive copy and test it on the emulator. New
+`drive/` package (`DriveApi`/`HttpDrive`, `DriveSync`/`DrivePlan`/`DriveLedger`, `DriveCopy`/
+`DriveJob`), a Google Drive section in Settings, `play-services-auth` 22.0.0, `INTERNET` +
+`ACCESS_NETWORK_STATE`. 80 JVM tests green (8 new in `DriveTest`, including a local HTTP server
+for the resumable upload and its resume after a 503; the network guard in `RecordingTest` now
+allows network code only in `DriveApi.kt`, talking to `www.googleapis.com` only). Emulator (API
+36.1, an AVD already signed in to a Google account, booted `-read-only` so nothing stayed on it;
+synthetic audio and transcripts): consent screen named «Go Ahead» asking only for `drive.file`;
+the first run uploaded the one settled conversation (3 files) and a second run uploaded nothing;
+text added to that conversation replaced the `.txt` in place (checked in the Drive web UI: same
+file, new line, no duplicates); turning the switch off cancelled both jobs. Test files trashed
+from that Drive afterwards.
+**Decided** — Roadmap 2026-12-01 «Google Drive copy: the app side»; ADR 0001 follow-up 2026-12-01.
+**Pending** — Release 0.4.0; a run on a user's phone with their own account.
+**Blocked** — Nothing.
+**Notes** — The disk hit 2.5 GB free mid-build; this project's build dirs were removed and the
+emulator test used a build without the speech model. The emulator ran out of space for a second
+install, so one plan was re-checked in a throwaway JVM test instead.
+
 ## 2026-11-30 — Google Cloud app for the Drive copy; 0.3.0 to the second user
 
 **Done** — Ask: create the Google Cloud app for syncing to the user's Drive, and send the latest

@@ -1,6 +1,6 @@
 # Roadmap and decision register
 
-Living doc. Last revision: 2026-11-30. Dates are always absolute.
+Living doc. Last revision: 2026-12-01. Dates are always absolute.
 Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocked on a third party
 
 ## Priorities (2026-11-30)
@@ -8,7 +8,7 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 1. The users on 0.3.0: their feedback on the joined export and off-charger transcription, and
    Parakeet's speed and battery on their phones. (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.
-3. Build the Google Drive automatic copy: Google Cloud app and Android OAuth client ready (ADR 0001 follow-up, 2026-11-30); the app side is next.
+3. Google Drive automatic copy: built and verified on the emulator against a real Drive (2026-12-01); next, release it as 0.4.0 and see it run on a user's phone.
 4. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
 5. ML Kit basic, whenever Google delivers its es-ES pack; it only matters as a fallback.
 6. ~~The second user's phone model~~ ✅ (2026-11-30): Galaxy S24+ SM-S926B (Exynos 2400).
@@ -44,6 +44,7 @@ in common messaging and storage apps.
 - On a user's phone with a real day of pendant audio ✅ (2026-11-30, reported by screenshot: 1 h 33 min, conversations listed)
 - Audio before transcription, multi-select and whole-day export as one file, transcription off the charger ✅ (2026-11-30, 0.3.0, ADR 0004 follow-up, emulator)
 - Audio player in the conversation screen (the design's scrubber) 📐
+- Optional copy to the user's own Google Drive ✅ (2026-12-01, emulator + real Drive; ADR 0001 follow-up)
 - ~~A day or a range as `.zip` (ADR 0001)~~ replaced by the joined export (one `.ogg`, one `.txt`, one `.srt`)
 
 ### Phase 3 — Search, polish and delivery 📐
@@ -53,6 +54,22 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-01 — Google Drive copy: the app side
+- **Done**: «Copy to Google Drive» in Settings (off by default), Google's consent screen with
+  `drive.file` only, «Only on Wi-Fi» (on by default), «Copy now». A «Go Ahead» folder, one folder
+  per day, per conversation `.ogg` + `.txt` + `.srt` named like the manual export. Status: done.
+- **Decided**: only transcribed, settled conversations are copied (followed by another one, or
+  15 min quiet with no waiting audio that could join); audio not transcribed yet is not copied,
+  so a piece never lands twice under two names. Status: agreed.
+- **Decided**: a conversation that grows after it was copied is replaced in place (same Drive
+  file). What the user deletes in Drive stays deleted until its conversation changes; deleting
+  the whole «Go Ahead» folder starts over. Status: agreed.
+- **Decided**: runs hourly, after every transcription run and when turned on; never with the
+  battery low; the `INTERNET` permission is now in the manifest, used by `HttpDrive` only (guard
+  test in `RecordingTest`). Status: agreed.
+- **Next**: release as 0.4.0 to the users; whether to also copy untranscribed audio when the user
+  turns «Transcribe without waiting to charge» off. Status: proposed.
 
 ### 2026-11-30 — Google Drive copy: the Google Cloud side
 - **Agreed**: the automatic copy to the user's own Drive goes ahead (the maintainer asked for the

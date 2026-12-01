@@ -100,6 +100,8 @@ class TranscriptionHost private constructor(context: Context) {
             }
             publish(Status(failed = failed))
             callbacks.forEach { it(finished) }
+            // New text may have settled a conversation: let the Drive copy look (no-op when it is off).
+            com.liveratti.digausted.drive.DriveJob.soon(app)
         }
     }
 

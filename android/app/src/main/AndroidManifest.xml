@@ -2,8 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- ADR 0001: no INTERNET permission. Nothing leaves the phone except through an
-         export the user makes from the share sheet. -->
+    <!-- ADR 0001: nothing leaves the phone except through an export the user makes from the
+         share sheet, or the copy to the user's own Google Drive that the user turns on in
+         Settings (ADR 0001 follow-up, 2026-12-01). The network is used for that copy only. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- The pendant's BLE link. Asked only when the user turns «Usar el collar» on
          (MainActivity). `neverForLocation`: the scan only looks for the pendant's audio
@@ -54,6 +57,11 @@
 
         <service
             android:name=".transcription.ChargingJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".drive.DriveJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

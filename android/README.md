@@ -26,7 +26,13 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
   (per-day segment log), `Conversations.kt` (split rule, search), `Export.kt` (joined Ogg, `.txt`,
   `.srt`), `OpusDecoder.kt` + `Resampler.kt`, `Parakeet.kt` (sherpa-onnx), `ModelFiles.kt`,
   `TranscriptionHost.kt`; `TranscribeService.kt` holds «Transcribe now» and `ChargingJob`.
-- Tests: `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
+- `drive/` (ADR 0001 follow-ups) — the optional copy to the user's own Google Drive:
+  `DriveApi.kt` (`HttpDrive`, Drive REST v3, resumable uploads; the only network code),
+  `DriveSync.kt` (`DrivePlan` = which conversations are settled, `DriveLedger`, `DriveSync`),
+  `DriveCopy.kt` (authorization with `AuthorizationClient`, settings, `DriveJob`). The OAuth
+  client is tied to the signing key's SHA-1: a build signed with another key gets «Could not
+  connect to Google Drive».
+- Tests: `DriveTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
   `RecordingTest`, `TranscriptionTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
 
 Not built yet: the pendant's offline-storage sync. ⚠️ On firmware < 3.0.21 command `0x12` DELETES a file.

@@ -115,4 +115,19 @@
     <string name="transcribe_any_time">Transcribe without waiting to charge</string>
     <string name="transcribe_any_time_note">Every few minutes, as long as the battery is not low. An hour of audio uses about 1\u00A0% of the battery. Off: only while charging.</string>
     <string name="transcribe_note_any_time">No internet. It carries on by itself every few minutes.</string>
+    <!-- Google Drive copy -->
+    <string name="drive_section">Google Drive</string>
+    <string name="drive_copy">Copy to Google Drive</string>
+    <string name="drive_copy_note">Copies the audio and text of each conversation to a «Go Ahead» folder in your Drive, one folder per day.</string>
+    <string name="drive_account">Account: %1$s</string>
+    <string name="drive_copying">Copying…</string>
+    <string name="drive_last_copy">Last copy: %1$s, %2$s · %3$d files in Drive</string>
+    <string name="drive_waiting_wifi">The first copy starts on Wi-Fi.</string>
+    <string name="drive_waiting">The first copy starts shortly.</string>
+    <string name="drive_sign_in_again">Google asks you to authorize the copy again.</string>
+    <string name="drive_failed">The last copy did not finish. It will try again.</string>
+    <string name="drive_wifi_only">Only on Wi-Fi</string>
+    <string name="drive_copy_now">Copy now</string>
+    <string name="drive_authorize">Authorize</string>
+    <string name="drive_not_connected">Could not connect to Google Drive.</string>
 </resources>

@@ -11,7 +11,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.Identity
+import com.liveratti.digausted.drive.DriveCopy
+import com.liveratti.digausted.drive.DriveJob
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
@@ -151,6 +156,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val drive = mutableStateOf(DriveCopy.State())
+    private val driveMessage = mutableStateOf<String?>(null)
+    private val onDrive: (DriveCopy.State) -> Unit = { s -> main.post { drive.value = s } }
+
+    /** Google's own consent screen for the Drive copy; it comes back here with the grant. */
+    private val authorizeDrive = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        try {
+            driveAuthorized(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data))
+        } catch (e: Exception) {
+            driveMessage.value = getString(R.string.drive_not_connected)
+        }
+    }
+
     private val permissions: List<String> =
         PendantSwitch.PERMISSIONS + if (Build.VERSION.SDK_INT >= 33) listOf("android.permission.POST_NOTIFICATIONS") else emptyList()
 
@@ -189,6 +207,9 @@ class MainActivity : ComponentActivity() {
         }
         transcription.listen(onTranscription)
         tStatus.value = transcription.status
+        DriveCopy.listen(onDrive)
+        drive.value = DriveCopy.state(this)
+        DriveJob.schedule(this)
         read()
         readTranscripts()
         PendantService.sync(this)
@@ -197,6 +218,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         host.onStatus = null
         transcription.unlisten(onTranscription)
+        DriveCopy.unlisten(onDrive)
         super.onPause()
     }
 
@@ -305,6 +327,35 @@ class MainActivity : ComponentActivity() {
         }
         send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, null))
+    }
+
+    // -- Google Drive copy ----------------------------------------------------------------
+
+    /** Turning the copy on asks Google for `drive.file`; the first time, Google shows its consent screen. */
+    private fun flipDrive(on: Boolean) {
+        driveMessage.value = null
+        if (!on) {
+            DriveCopy.turnOff(this)
+            return
+        }
+        Identity.getAuthorizationClient(this).authorize(DriveCopy.request())
+            .addOnSuccessListener { r ->
+                val pending = r.pendingIntent
+                if (r.hasResolution() && pending != null) {
+                    authorizeDrive.launch(IntentSenderRequest.Builder(pending.intentSender).build())
+                } else {
+                    driveAuthorized(r)
+                }
+            }
+            .addOnFailureListener { driveMessage.value = getString(R.string.drive_not_connected) }
+    }
+
+    private fun driveAuthorized(r: AuthorizationResult) {
+        if (r.accessToken == null || !r.grantedScopes.contains(DriveCopy.SCOPE)) {
+            driveMessage.value = getString(R.string.drive_not_connected)
+            return
+        }
+        DriveCopy.turnOn(this)
     }
 
     private fun read() {
@@ -853,6 +904,9 @@ class MainActivity : ComponentActivity() {
             Text(stringResource(R.string.transcribe_any_time_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
         }
 
+        SectionLabel(stringResource(R.string.drive_section))
+        DriveCard()
+
         pinned.value?.let { which ->
             Card {
                 Text(stringResource(R.string.pendant_label, which), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
@@ -863,6 +917,41 @@ class MainActivity : ComponentActivity() {
                     Text(stringResource(R.string.forget_pendant), style = MaterialTheme.typography.labelLarge, color = Palette.Error)
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun DriveCard() {
+        val d = drive.value
+        Card {
+            SwitchRow(stringResource(R.string.drive_copy), d.on) { flipDrive(it) }
+            if (!d.on) {
+                Text(stringResource(R.string.drive_copy_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            } else {
+                d.account?.let { Text(stringResource(R.string.drive_account, it), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink) }
+                val line = when {
+                    d.running -> stringResource(R.string.drive_copying)
+                    d.needsSignIn -> stringResource(R.string.drive_sign_in_again)
+                    d.failed -> stringResource(R.string.drive_failed)
+                    d.lastCopyMs > 0 -> stringResource(R.string.drive_last_copy, dayLabel(java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(d.lastCopyMs), ZoneId.systemDefault()).toString()), clock(d.lastCopyMs), d.copied)
+                    else -> stringResource(if (d.wifiOnly) R.string.drive_waiting_wifi else R.string.drive_waiting)
+                }
+                Text(line, style = MaterialTheme.typography.bodySmall, color = if (d.needsSignIn || d.failed) Palette.Error else Palette.Meta)
+                HorizontalDivider(color = Palette.Track)
+                SwitchRow(stringResource(R.string.drive_wifi_only), d.wifiOnly) { DriveCopy.setWifiOnly(this@MainActivity, it) }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (d.needsSignIn) {
+                        TextButton(onClick = { flipDrive(true) }, contentPadding = PaddingValues(0.dp)) {
+                            Text(stringResource(R.string.drive_authorize), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                        }
+                    } else if (!d.running) {
+                        TextButton(onClick = { DriveJob.soon(this@MainActivity) }, contentPadding = PaddingValues(0.dp)) {
+                            Text(stringResource(R.string.drive_copy_now), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                        }
+                    }
+                }
+            }
+            driveMessage.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
         }
     }
 

@@ -62,3 +62,27 @@ once, it goes straight from the phone to the user's storage, and no server of ou
 - Home page and privacy policy: the repo and `PRIVACY.md` (authorized domain `github.com`).
 - Client side (not built yet): Google Identity Services `AuthorizationClient` with `drive.file`,
   Drive REST v3 resumable uploads, a switch in Settings, off by default.
+
+## Follow-up (2026-12-01): the Drive copy, client side
+
+Built in `android/.../drive/`. What it does, so the rule above stays checkable:
+
+- The manifest now holds `INTERNET` and `ACCESS_NETWORK_STATE`. The only code that opens a
+  connection is `HttpDrive` (Drive REST v3 at `www.googleapis.com`), and it runs only when the
+  user has turned «Copy to Google Drive» on in Settings, which first shows Google's own consent
+  screen (`AuthorizationClient`, scope `drive.file`, no Google Sign-In account linking).
+- What is copied: inside a «Go Ahead» folder, one folder per day; per transcribed conversation
+  its audio (`.ogg`, the same joined file as the manual export) and text (`.txt`, `.srt`).
+  Audio not transcribed yet is not copied: a piece's boundaries change when it is transcribed,
+  and copying it early would leave duplicates. With «Transcribe without waiting to charge» on
+  (the default) that is a delay of minutes.
+- A conversation is copied once it is settled (another one follows it, or 15 min without new
+  text and no waiting audio within the 3 min split); if it grows after all, its files are
+  replaced in place. A ledger in `noBackupFilesDir/drive/ledger.json` keeps Drive ids and
+  fingerprints, so nothing is uploaded twice. What the user deletes in Drive stays deleted until
+  its conversation changes; deleting the whole «Go Ahead» folder starts the copy over.
+- When: a periodic job (1 h) and a one-off after each transcription run and when the user turns
+  it on, on unmetered networks unless the user turns «Only on Wi-Fi» off, never with the battery
+  low. Uploads are resumable in 4 MB pieces.
+- Turning it off stops the jobs; files already in Drive stay. If Google asks for consent again
+  (access removed in the Google Account), the background run stops and Settings shows «Authorize».

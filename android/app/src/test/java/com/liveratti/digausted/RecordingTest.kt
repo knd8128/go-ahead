@@ -111,17 +111,29 @@ class RecordingTest {
 
     // -- ADR 0001 walls ---------------------------------------------------------------------
 
-    private val mainSources: String by lazy {
-        File("src/main/java").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
-    }
+    private val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
 
+    /**
+     * ADR 0001 and its 2026-12-01 follow-up: the network is used only by the Drive copy, which
+     * the user turns on. Network code lives in `drive/DriveApi.kt` alone and talks to Google only.
+     */
     @Test
-    fun `nothing leaves the phone - no network permission and no network code`() {
+    fun `nothing leaves the phone except the Drive copy - network code only in DriveApi`() {
         val manifest = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL).replace(File("src/main/AndroidManifest.xml").readText(), "")
-        assertFalse(manifest.contains("android.permission.INTERNET"))
-        for (word in listOf("java.net.", "okhttp", "HttpURLConnection", "Socket(", "firebase", "analytics")) {
-            assertFalse("main sources mention $word", mainSources.contains(word, ignoreCase = true))
+        assertTrue(manifest.contains("android.permission.INTERNET"))
+        for (f in sources) {
+            val text = f.readText()
+            for (word in listOf("firebase", "analytics", "okhttp", "Socket(")) {
+                assertFalse("${f.name} mentions $word", text.contains(word, ignoreCase = true))
+            }
+            if (f.name == "DriveApi.kt") continue
+            for (word in listOf("java.net.", "HttpURLConnection", "URL(", "openConnection")) {
+                assertFalse("${f.name} mentions $word", text.contains(word))
+            }
         }
+        val hosts = Regex("""https?://([a-z0-9.-]+)""").findAll(File("src/main/java/com/liveratti/digausted/drive/DriveApi.kt").readText())
+            .map { it.groupValues[1] }.toSet()
+        assertEquals(setOf("www.googleapis.com"), hosts)
     }
 
     @Test

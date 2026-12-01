@@ -49,6 +49,8 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    // Only AuthorizationClient, for the optional copy to the user's own Drive; uploads are plain HTTPS.
+    implementation(libs.play.services.auth)
     // sherpa-onnx v2.0.3 release AAR (Parakeet + Silero VAD); not in git, see android/README.md.
     implementation(files("libs/sherpa-onnx-2.0.3.aar"))
 
