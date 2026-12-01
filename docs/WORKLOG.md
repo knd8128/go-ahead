@@ -23,7 +23,8 @@ closed afterwards (the test audio is private).
 **Blocked** — Phone offline over adb; the pendant needs to be in hand.
 **Later** — Version 0.2.0 (versionCode 2) published as a GitHub pre-release, `v0.2.0`, with the
 debug-signed APK (729.5 MB; download link checked, HTTP 200). The link went to both users and the
-repository to one of them; one user's phone model is still unknown.
+repository to one of them. The second user's phone arrived the same day: Galaxy S24+ SM-S926B
+(Exynos 2400); roadmap updated.
 **Notes** — 0.2.0 is signed with the default debug keystore; roadmap proposes backing it up or moving to a release key before 0.3.0. The sherpa-onnx AAR and the model are not in git (`android/README.md`). zsh does not
 split `$VAR` into words: use `ANDROID_SERIAL`, not `E="adb -s …"; $E`.
 

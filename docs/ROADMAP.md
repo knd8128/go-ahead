@@ -9,7 +9,7 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
    The same session checks Phase 2 on the phone (install the 730 MB APK, transcribe a real day).
 2. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
 3. ML Kit basic, whenever Google delivers its es-ES pack; it only matters as a fallback.
-4. The second user's phone model.
+4. ~~The second user's phone model~~ ✅ (2026-11-30): Galaxy S24+ SM-S926B (Exynos 2400).
 
 ## Phases
 
@@ -115,6 +115,11 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
   unplug simulated): Parakeet ≈ 48 mAh (~1 % of 5 025 mAh), whisper small ≈ 240 mAh. Status: done.
 - **Noted**: one user's phone is a Galaxy S24 Ultra (SM8650), which is not on ML Kit's
   advanced-mode list; Parakeet fits its 12 GB. Status: done.
+- **Noted** (2026-11-30): the second user's phone is a Galaxy S24+ SM-S926B, the international
+  variant with an Exynos 2400 (not Snapdragon), so the Pixel and S24 Ultra timings do not carry
+  over as-is. Parakeet runs on the CPU through sherpa-onnx (arm64, no vendor NPU), so it should
+  work; its speed and battery on that phone are unmeasured. Next step: read the app's own
+  transcription timing from that phone after its first real day. Status: noted.
 - **Noted**: ML Kit basic es-ES fails with «Model download is not completed yet and will be
   retried automatically» two days in a row; nothing to do on our side. Status: waiting on Google.
 - **Proposed**: Parakeet TDT v3 int8 is the default engine (20.9 % WER on the phone, 1 h of audio
