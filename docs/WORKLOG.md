@@ -20,6 +20,8 @@ and empties `cache/play`. App uninstalled and emulator closed afterwards.
 **Decided** — Roadmap 2026-12-01 «0.4.0».
 - Claude: the player plays a joined Ogg in private cache rather than streaming chunks; simplest
   path that reuses the export and the platform's Ogg Opus decoder.
+- Claude: no new ADR; the player keeps ADR 0001 (nothing leaves the phone) and reuses ADR 0004's
+  export join, and the key backup closes a roadmap proposal without changing the signing key.
 **Pending** — The Drive copy and the player on a user's phone with their own account; whether
 untranscribed audio should also go to Drive.
 **Blocked** — Nothing.
