@@ -55,6 +55,16 @@ in common messaging and storage apps.
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
+### 2026-12-01 — Proposal A keeps its layout but changes accent
+- **Decided**: the look stays proposal A's; the teal accent `#0F6B5E` goes, because green, blue
+  and orange are already taken by the maintainer's other products. The new accent must be a hue
+  none of them uses. Status: agreed.
+- **Proposed**: three candidates shown on the design canvas (Today screen, AA-checked against
+  white text and the paper ground): aubergine `#5B2B66` (soft `#EADCEE`, the farthest from every
+  other product), olive `#5A6219` (free hue, may read as green from afar), tobacco `#6E4A2E`
+  (brown, but near the orange family). Next step: the maintainer picks one, then `ui/Theme.kt`
+  (`Accent`, `AccentDark`, `AccentSoft`, `OnAccentMeta`) and the launcher icon change. Status: proposed.
+
 ### 2026-12-01 — 0.4.0
 - **Done**: 0.4.0 to both users: the Drive copy and an audio player in the conversation screen
   (tap a line to play from there). Status: done.
