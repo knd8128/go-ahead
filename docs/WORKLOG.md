@@ -3,6 +3,32 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-01 — 0.4.0: Drive copy released, audio player, signing key backed up
+
+**Done** — Ask: move the pending items forward and send the users a new version. The APK signing
+key is backed up in two places off the repo (maintainer's keychain and a private repo), verified
+by checksum. Audio player in the conversation screen (`ui/Player.kt`): play/pause, a scrubber and
+«elapsed / total» in the conversation's own clock; tapping a transcript line plays from there.
+It plays a private Ogg built with the export's join (`cache/play`, deleted when the screen
+closes); nothing leaves the phone. 0.4.0 (versionCode 4, commit `d585a90`) published as GitHub
+pre-release `v0.4.0` (731 MB, download checked) and the link sent to both users.
+80 JVM tests green. Emulator (API 36.1, es-MX, three synthetic 30 s Ogg Opus chunks with TTS speech,
+conversation starting 5 s into the first chunk): the player shows 1:04, a tap on the 0:30 line
+plays from 0:30 (MediaPlayer `started`, usage media/speech), pause works, a tap on the bar seeks,
+playback stops at 1:04 and the next play starts at 0:00, leaving the screen releases the player
+and empties `cache/play`. App uninstalled and emulator closed afterwards.
+**Decided** — Roadmap 2026-12-01 «0.4.0».
+- Claude: the player plays a joined Ogg in private cache rather than streaming chunks; simplest
+  path that reuses the export and the platform's Ogg Opus decoder.
+**Pending** — The Drive copy and the player on a user's phone with their own account; whether
+untranscribed audio should also go to Drive.
+**Blocked** — Nothing.
+**Notes** — Bug found and fixed on the emulator: Material3 `Slider` keeps its first
+`onValueChangeFinished`, built while the player was still loading, so the bar did not seek;
+fixed with `rememberUpdatedState`. Not verified: the player on a real phone with pendant audio,
+or a 1 h conversation (the join is the same code as the export).
+External: GitHub release `v0.4.0` on the public repo.
+
 ## 2026-12-01 — Google Drive copy, app side
 
 **Done** — Ask: build the missing app side of the Drive copy and test it on the emulator. New

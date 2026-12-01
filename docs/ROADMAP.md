@@ -8,7 +8,7 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 1. The users on 0.3.0: their feedback on the joined export and off-charger transcription, and
    Parakeet's speed and battery on their phones. (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.
-3. Google Drive automatic copy: built and verified on the emulator against a real Drive (2026-12-01); next, release it as 0.4.0 and see it run on a user's phone.
+3. Google Drive automatic copy: released in 0.4.0 (2026-12-01); next, see it run on a user's phone with their own account.
 4. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
 5. ML Kit basic, whenever Google delivers its es-ES pack; it only matters as a fallback.
 6. ~~The second user's phone model~~ ✅ (2026-11-30): Galaxy S24+ SM-S926B (Exynos 2400).
@@ -43,7 +43,7 @@ in common messaging and storage apps.
 - Charging job seen draining a day 📐
 - On a user's phone with a real day of pendant audio ✅ (2026-11-30, reported by screenshot: 1 h 33 min, conversations listed)
 - Audio before transcription, multi-select and whole-day export as one file, transcription off the charger ✅ (2026-11-30, 0.3.0, ADR 0004 follow-up, emulator)
-- Audio player in the conversation screen (the design's scrubber) 📐
+- Audio player in the conversation screen (the design's scrubber) ✅ (2026-12-01, 0.4.0, emulator)
 - Optional copy to the user's own Google Drive ✅ (2026-12-01, emulator + real Drive; ADR 0001 follow-up)
 - ~~A day or a range as `.zip` (ADR 0001)~~ replaced by the joined export (one `.ogg`, one `.txt`, one `.srt`)
 
@@ -54,6 +54,15 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-01 — 0.4.0
+- **Done**: 0.4.0 to both users: the Drive copy and an audio player in the conversation screen
+  (tap a line to play from there). Status: done.
+- **Done**: the APK signing key is backed up off the repo in two places (closes the 2026-11-30
+  proposal; no move to a new key, so no reinstall). Status: done.
+- **Decided**: the player plays a private joined Ogg in cache, built like the export and deleted
+  when the screen closes. Status: done.
+- **Open**: whether to copy untranscribed audio to Drive too. Status: proposed.
 
 ### 2026-12-01 — Google Drive copy: the app side
 - **Done**: «Copy to Google Drive» in Settings (off by default), Google's consent screen with
