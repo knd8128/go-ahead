@@ -19,6 +19,8 @@ range), the switch schedules and cancels job 3. App uninstalled and emulator clo
 client); on-device speaker turns (proposed); 0.3.0 on the users' phones.
 **Blocked** — Nothing.
 **Notes** — The first real pendant day happened on a user's phone, not on the maintainer's.
+**Later** — 0.3.0 published as GitHub pre-release `v0.3.0` (729.6 MB, download HTTP 200) and the
+link sent to that user.
 
 ## 2026-11-30 — Second user's phone model
 
