@@ -44,3 +44,21 @@ quality evaluation of the recognizer before it is chosen.
 - Battery and storage are real costs: a model of 0.2–0.7 GB plus ~14 MB of Opus per hour of audio.
 - On-demand transcription of a long conversation takes minutes; the UI shows progress and keeps
   the partial result.
+
+## Follow-up (2026-11-30): optional copy to the user's own Google Drive
+
+The maintainer asked for the Google Cloud app that lets the phone copy each day's audio and text
+to the user's own Drive. This stays inside the rule above: it is an export the user switches on
+once, it goes straight from the phone to the user's storage, and no server of ours is in the path.
+
+- Google Cloud project `go-ahead-app`, Drive API on, consent screen «Go Ahead», External,
+  **in production** (not Testing, whose grants expire after 7 days).
+- Only scope: `https://www.googleapis.com/auth/drive.file` (non-sensitive: the app sees only the
+  files it created), so no Google verification is needed.
+- Android OAuth client «Go Ahead Android»:
+  `47333071034-t5g5m7mo23b7ut2egqa1u25dg9mu9g8n.apps.googleusercontent.com`, package
+  `com.liveratti.digausted`, SHA-1 `7D:3E:3B:12:C3:0E:97:2D:3A:C0:F4:E6:22:28:A5:10:3A:15:F4:68`
+  (the key the published APKs are signed with). ⚠️ A different signing key means a new client.
+- Home page and privacy policy: the repo and `PRIVACY.md` (authorized domain `github.com`).
+- Client side (not built yet): Google Identity Services `AuthorizationClient` with `drive.file`,
+  Drive REST v3 resumable uploads, a switch in Settings, off by default.

@@ -3,6 +3,19 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — Google Cloud app for the Drive copy; 0.3.0 to the second user
+
+**Done** — Ask: create the Google Cloud app for syncing to the user's Drive, and send the latest
+version to the second user. Project `go-ahead-app` (gcloud), Drive API on; consent screen
+«Go Ahead», External, scope `drive.file`, published to production; Android OAuth client for
+`com.liveratti.digausted` with the release-signing SHA-1 (console). `PRIVACY.md` written and
+linked from the consent screen (commit `0f93e47`). The 0.3.0 download link sent to the second user.
+**Decided** — ADR 0001 follow-up (Drive copy); roadmap register 2026-11-30 «Google Drive copy».
+**Pending** — The app side of the Drive copy; whether the second user installs 0.3.0.
+**Blocked** — Nothing.
+**Notes** — Nothing in the app uses the client yet, so it is unverified end to end. The APKs are
+signed with one machine's debug key; losing it means a new OAuth client and a reinstall.
+
 ## 2026-11-30 — 0.3.0 from the first user feedback
 
 **Done** — Ask: watch the first user's messages and work on their ideas (paraphrased, not

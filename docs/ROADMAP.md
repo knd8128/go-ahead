@@ -8,7 +8,7 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 1. The users on 0.3.0: their feedback on the joined export and off-charger transcription, and
    Parakeet's speed and battery on their phones. (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.
-3. Decide the Google Drive automatic copy (ADR 0001 follow-up, OAuth client) — proposed 2026-11-30.
+3. Build the Google Drive automatic copy: Google Cloud app and Android OAuth client ready (ADR 0001 follow-up, 2026-11-30); the app side is next.
 4. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
 5. ML Kit basic, whenever Google delivers its es-ES pack; it only matters as a fallback.
 6. ~~The second user's phone model~~ ✅ (2026-11-30): Galaxy S24+ SM-S926B (Exynos 2400).
@@ -53,6 +53,15 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-11-30 — Google Drive copy: the Google Cloud side
+- **Agreed**: the automatic copy to the user's own Drive goes ahead (the maintainer asked for the
+  Google Cloud app). Scope `drive.file` only, consent screen in production, Android OAuth client
+  tied to the APK's signing key; details in the ADR 0001 follow-up. Status: done (cloud side).
+- **Next**: sign-in with `AuthorizationClient`, a «Copy to Google Drive» switch in Settings (off
+  by default), one folder per day, resumable uploads, Wi-Fi only by default. Status: agreed.
+- **Done**: `PRIVACY.md`, which the consent screen links. Status: done.
+- **Done**: 0.3.0 link sent to the second user. Status: done.
 
 ### 2026-11-30 — First user feedback (0.2.0 → 0.3.0)
 A user ran 0.2.0 on a real day and sent feedback the same night (paraphrased; public repo).
