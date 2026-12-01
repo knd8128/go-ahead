@@ -68,6 +68,8 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
 - **Decided**: runs hourly, after every transcription run and when turned on; never with the
   battery low; the `INTERNET` permission is now in the manifest, used by `HttpDrive` only (guard
   test in `RecordingTest`). Status: agreed.
+- **Not done**: no 0.4.0 release or message to the users this session; that waits for the
+  maintainer. Status: agreed.
 - **Next**: release as 0.4.0 to the users; whether to also copy untranscribed audio when the user
   turns «Transcribe without waiting to charge» off. Status: proposed.
 
