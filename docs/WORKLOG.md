@@ -24,7 +24,7 @@ closed afterwards (the test audio is private).
 **Later** — Version 0.2.0 (versionCode 2) published as a GitHub pre-release, `v0.2.0`, with the
 debug-signed APK (729.5 MB; download link checked, HTTP 200). The link went to both users and the
 repository to one of them; one user's phone model is still unknown.
-**Notes** — The sherpa-onnx AAR and the model are not in git (`android/README.md`). zsh does not
+**Notes** — 0.2.0 is signed with the default debug keystore; roadmap proposes backing it up or moving to a release key before 0.3.0. The sherpa-onnx AAR and the model are not in git (`android/README.md`). zsh does not
 split `$VAR` into words: use `ANDROID_SERIAL`, not `E="adb -s …"; $E`.
 
 ## 2026-11-30 — Proposal A's look on the phone

@@ -53,6 +53,10 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
 ### 2026-11-30 — Phase 2: transcription on the phone
 - **Done**: 0.2.0 shipped to the users as a GitHub pre-release APK (sideload, debug key); later
   versions must keep the same signing key or the update will not install over it. Status: done.
+- **Proposed**: that key is the maintainer machine's default debug keystore, so losing or
+  regenerating it forces the users to uninstall (and lose their recordings) before the next
+  version. Before 0.3.0: back it up, or move to a dedicated release key in the build (referenced
+  by name, never committed) and accept one last reinstall. Status: proposed.
 - **Decided**: transcription is a per-day segment log with a cursor, resumable at any moment;
   conversations are read from it (3 min without speech or a double tap), never stored (ADR 0004).
   Status: done.
