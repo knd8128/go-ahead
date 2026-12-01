@@ -3,6 +3,17 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — Second user's phone model
+
+**Done** — Ask: the second user had answered about their phone (paraphrased; public repo). Read
+from the reply's screenshot: Galaxy S24+ SM-S926B, Exynos 2400. Roadmap priority 4 closed and a
+register note added (commit `2a62460`). No code changed, no tests run.
+**Decided** — Nothing.
+**Pending** — Speed and battery of Parakeet on the Exynos 2400, from the app's own timing after
+that user's first real day; whether that user installed 0.2.0 is unknown.
+**Blocked** — Nothing.
+**Notes** — First Exynos phone among the users; the earlier timings are Tensor G6 and SM8650.
+
 ## 2026-11-30 — Phase 2: transcription and export
 
 **Done** — Ask: move the app's pending work forward. The top items (first pendant run, `family`
