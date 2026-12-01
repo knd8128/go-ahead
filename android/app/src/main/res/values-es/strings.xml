@@ -91,7 +91,7 @@
     <string name="selected_summary">Seleccionadas: %1$d · %2$s</string>
     <string name="audio_only">Sin transcribir todavía · el audio ya está</string>
     <string name="untranscribed_meta">%1$s · sin transcribir todavía</string>
-    <string name="untranscribed_body">Este audio todavía no está transcrito. Ya lo puedes exportar.</string>
+    <string name="untranscribed_body">Este audio todavía no está transcrito. Ya lo puedes escuchar y exportar.</string>
     <string name="tab_settings">Configuración</string>
     <string name="transcription_section">Transcripción</string>
     <string name="transcribe_any_time">Transcribir sin esperar a cargar</string>
@@ -112,4 +112,7 @@
     <string name="drive_copy_now">Copiar ahora</string>
     <string name="drive_authorize">Autorizar</string>
     <string name="drive_not_connected">No se pudo conectar con Google Drive.</string>
+    <string name="play">Reproducir</string>
+    <string name="pause">Pausa</string>
+    <string name="audio_position">Posición del audio</string>
 </resources>

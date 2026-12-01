@@ -20,6 +20,7 @@ import com.liveratti.digausted.drive.DriveJob
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -61,6 +62,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +88,8 @@ import com.liveratti.digausted.transcription.ChargingJob
 import com.liveratti.digausted.transcription.Conversation
 import com.liveratti.digausted.transcription.Conversations
 import com.liveratti.digausted.transcription.Export
+import com.liveratti.digausted.ui.ConversationPlayer
+import com.liveratti.digausted.ui.PlayerBar
 import com.liveratti.digausted.transcription.TranscribeService
 import com.liveratti.digausted.transcription.TranscriptionHost
 import com.liveratti.digausted.transcription.Untranscribed
@@ -314,6 +318,29 @@ class MainActivity : ComponentActivity() {
                 val txt = File(dir, "$base.txt").apply { writeText(Export.txt(said, zone)) }
                 val srt = File(dir, "$base.srt").apply { writeText(Export.srt(said, joined)) }
                 main.post { share(listOf(txt, srt), "text/*") }
+            }
+        }
+    }
+
+    /**
+     * Builds [item]'s audio as a private Ogg (the same join as the export, never shared) and
+     * hands back a player on the main thread, unless the screen closed first.
+     */
+    private fun preparePlayer(item: Item, closed: () -> Boolean, ready: (ConversationPlayer) -> Unit) {
+        io.execute {
+            val chunks = synchronized(host.store) { host.store.chunks(item.day) }
+            val groups = Export.groups(listOf(item.startMs to item.endMs), chunks)
+            if (groups.isEmpty()) return@execute
+            val dir = File(cacheDir, "play").apply { deleteRecursively(); mkdirs() }
+            val file = File(dir, "${item.startMs}.ogg")
+            val joined = file.outputStream().buffered().use { Export.joinOgg(groups, it) }
+            val player = runCatching { ConversationPlayer(file, joined.offsetOf(item.startMs), item.durationMs) }.getOrNull()
+            main.post {
+                when {
+                    player == null -> file.delete()
+                    closed() -> player.release()
+                    else -> ready(player)
+                }
             }
         }
     }
@@ -713,6 +740,17 @@ class MainActivity : ComponentActivity() {
     private fun ConversationScreen(item: Item) {
         val day = item.day
         val c = item.conversation
+        val player = remember(item.key) { mutableStateOf<ConversationPlayer?>(null) }
+        DisposableEffect(item.key) {
+            var closed = false
+            preparePlayer(item, { closed }) { player.value = it }
+            onDispose {
+                closed = true
+                player.value?.release()
+                player.value = null
+            }
+        }
+        val seek = { atMs: Long -> player.value?.let { it.seek(atMs - item.startMs); it.play() }; Unit }
         Column(
             Modifier
                 .fillMaxSize()
@@ -748,12 +786,13 @@ class MainActivity : ComponentActivity() {
                     if (gap >= Conversations.SHOWN_GAP_MS) {
                         SegmentLine(previousEnd - item.startMs, stringResource(R.string.no_speech_gap, duration(gap, seconds = true)), Palette.Meta)
                     }
-                    SegmentLine(seg.startMs - item.startMs, seg.text, Palette.Ink)
+                    SegmentLine(seg.startMs - item.startMs, seg.text, Palette.Ink, onClick = { seek(seg.startMs) })
                     previousEnd = seg.endMs
                 }
             }
+            PlayerBar(player.value, ::elapsed, Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp))
             Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(onClick = { export(listOf(item), audio = true) }, modifier = Modifier.weight(1f).height(48.dp)) {
@@ -769,8 +808,11 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SegmentLine(offsetMs: Long, text: String, color: Color) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    private fun SegmentLine(offsetMs: Long, text: String, color: Color, onClick: (() -> Unit)? = null) {
+        Row(
+            (if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(elapsed(offsetMs), style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.width(48.dp).padding(top = 3.dp))
             Text(text, style = MaterialTheme.typography.bodyLarge, color = color, modifier = Modifier.weight(1f))
         }
