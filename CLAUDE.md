@@ -32,8 +32,8 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 ## Current state — index
 
 - 🚧 Phase 0, choosing the recognizer: `eval/` + `docs/research/01-on-device-stt-android.md`. Parakeet TDT v3 int8 (ADR 0002): 20.9 % WER, 1 h ≈ 3.5 min and ≈ 48 mAh on a Pixel 11 Pro. whisper.cpp is too slow on a phone; ML Kit advanced 25.2 %, fallback only; ML Kit basic unmeasured.
-- 🚧 Phase 2, transcription and export: `android/.../transcription/`, ADR 0004 (+ follow-up). Runs on a user's phone (0.2.0); 0.3.0 adds untranscribed audio, joined multi/day export and off-charger transcription. Drive copy (`drive/`, ADR 0001 follow-ups) and the audio player released in 0.4.0 (2026-12-01).
-- 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`); never run with a real pendant.
+- 🚧 Phase 2, transcription and export: `android/.../transcription/`, ADR 0004 (+ follow-up). Runs on a user's phone (0.2.0); 0.3.0 adds untranscribed audio, joined multi/day export and off-charger transcription. Drive copy (`drive/`, ADR 0001 follow-ups) and the audio player released in 0.4.0 (2026-12-01); 0.4.1 swaps A's teal for an aubergine accent `#5B2B66`.
+- 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`, accent `#5B2B66` since 0.4.1); never run with a real pendant.
 
 ## Build and run
 

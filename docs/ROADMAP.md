@@ -5,7 +5,7 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-11-30)
 
-1. The users on 0.3.0: their feedback on the joined export and off-charger transcription, and
+1. The users on 0.4.1: their feedback on the joined export and off-charger transcription, and
    Parakeet's speed and battery on their phones. (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.
 3. Google Drive automatic copy: released in 0.4.0 (2026-12-01); next, see it run on a user's phone with their own account.
@@ -62,10 +62,12 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
 - **Proposed**: three candidates shown on the design canvas (Today screen, AA-checked against
   white text and the paper ground): aubergine `#5B2B66` (soft `#EADCEE`, the farthest from every
   other product), olive `#5A6219` (free hue, may read as green from afar), tobacco `#6E4A2E`
-  (brown, but near the orange family). Status: decided below.
+  (brown, but near the orange family). Board kept in `docs/design/process/2026-12-01-accent/`.
+  Status: decided below.
 - **Decided**: aubergine. `ui/Theme.kt`: `Accent` `#5B2B66`, `AccentDark` `#42204A`, `AccentSoft`
   `#EADCEE`, `OnAccentMeta` `#E3D3E8`; ships as 0.4.1. The launcher icon is still the platform's
   microphone, so it has no accent to change. Status: done.
+- **Proposed**: a launcher icon of the app's own, in the new accent. Status: proposed.
 
 ### 2026-12-01 — 0.4.0
 - **Done**: 0.4.0 to both users: the Drive copy and an audio player in the conversation screen

@@ -13,10 +13,13 @@ on the accent, the accent on paper and dark-on-soft); the maintainer chose auber
 Today screen checked on the emulator (API 36.1). GitHub pre-release `v0.4.1` (731 MB, download
 checked); the link sent to both users at the maintainer's request.
 **Decided** — Roadmap 2026-12-01 «Proposal A keeps its layout but changes accent».
-- Claude: no ADR; a palette value, not an architectural choice.
+- Claude: no ADR; a palette value, not an architectural choice. The comparison board is kept in
+  `docs/design/process/2026-12-01-accent/`.
 **Pending** — A launcher icon of our own.
 **Blocked** — Nothing.
-**Notes** — Not verified on a real phone. Emulator app uninstalled and emulator closed.
+**Notes** — Not verified on a real phone. Signed with the same key as 0.4.0 (certificate SHA-1
+checked), so it installs over it and the Drive client keeps working. Emulator app uninstalled and
+emulator closed.
 External: GitHub release `v0.4.1` on the public repo.
 
 ## 2026-12-01 — 0.4.0: Drive copy released, audio player, signing key backed up
