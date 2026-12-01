@@ -62,8 +62,10 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
 - **Proposed**: three candidates shown on the design canvas (Today screen, AA-checked against
   white text and the paper ground): aubergine `#5B2B66` (soft `#EADCEE`, the farthest from every
   other product), olive `#5A6219` (free hue, may read as green from afar), tobacco `#6E4A2E`
-  (brown, but near the orange family). Next step: the maintainer picks one, then `ui/Theme.kt`
-  (`Accent`, `AccentDark`, `AccentSoft`, `OnAccentMeta`) and the launcher icon change. Status: proposed.
+  (brown, but near the orange family). Status: decided below.
+- **Decided**: aubergine. `ui/Theme.kt`: `Accent` `#5B2B66`, `AccentDark` `#42204A`, `AccentSoft`
+  `#EADCEE`, `OnAccentMeta` `#E3D3E8`; ships as 0.4.1. The launcher icon is still the platform's
+  microphone, so it has no accent to change. Status: done.
 
 ### 2026-12-01 — 0.4.0
 - **Done**: 0.4.0 to both users: the Drive copy and an audio player in the conversation screen

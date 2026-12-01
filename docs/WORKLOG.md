@@ -3,6 +3,21 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-01 — 0.4.1: aubergine accent
+
+**Done** — Ask: keep proposal A but with an accent no other product of the maintainer uses. Three
+candidates drawn on the design canvas (aubergine, olive, tobacco; each AA-checked for white text
+on the accent, the accent on paper and dark-on-soft); the maintainer chose aubergine.
+`ui/Theme.kt`: `Accent` `#5B2B66`, `AccentDark` `#42204A`, `AccentSoft` `#EADCEE`, `OnAccentMeta`
+`#E3D3E8`. 0.4.1 (versionCode 5): 80 JVM tests green, the new colour found in the dex, and the
+Today screen checked on the emulator (API 36.1). GitHub pre-release `v0.4.1`.
+**Decided** — Roadmap 2026-12-01 «Proposal A keeps its layout but changes accent».
+- Claude: no ADR; a palette value, not an architectural choice.
+**Pending** — Sending 0.4.1 to the users (only when the maintainer asks). A launcher icon of our own.
+**Blocked** — Nothing.
+**Notes** — Not verified on a real phone. Emulator app uninstalled and emulator closed.
+External: GitHub release `v0.4.1` on the public repo.
+
 ## 2026-12-01 — 0.4.0: Drive copy released, audio player, signing key backed up
 
 **Done** — Ask: move the pending items forward and send the users a new version. The APK signing
