@@ -5,8 +5,8 @@ in here (see `CLAUDE.md`).
 
 ## 2026-11-30 — 0.3.0 from the first user feedback
 
-**Done** — Ask: watch the first user's messages and work on their ideas (paraphrased; public
-repo). Built in 0.3.0 (versionCode 3): audio not transcribed yet listed and exportable;
+**Done** — Ask: watch the first user's messages and work on their ideas (paraphrased, not
+quoted: public repo). Built in 0.3.0 (commit `0a3b8e3`) (versionCode 3): audio not transcribed yet listed and exportable;
 multi-select and «Whole day» exported as one Ogg (no silence between pieces, streamed with the new
 `OggOpus.Writer`), one `.txt` and one `.srt` timed on it; a Settings tab with «Transcribe without
 waiting to charge» (job 3, every 15 min, battery not low; on by default); non-breaking space in
@@ -20,7 +20,7 @@ client); on-device speaker turns (proposed); 0.3.0 on the users' phones.
 **Blocked** — Nothing.
 **Notes** — The first real pendant day happened on a user's phone, not on the maintainer's.
 **Later** — 0.3.0 published as GitHub pre-release `v0.3.0` (729.6 MB, download HTTP 200) and the
-link sent to that user.
+link sent to that user (commit `4627135`). External: GitHub release `v0.3.0` on the public repo.
 
 ## 2026-11-30 — Second user's phone model
 

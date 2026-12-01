@@ -5,11 +5,13 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-11-30)
 
-1. Phase 1 on hardware: a real pendant on an Android phone, then the offline-storage sync.
-   The same session checks Phase 2 on the phone (install the 730 MB APK, transcribe a real day).
-2. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
-3. ML Kit basic, whenever Google delivers its es-ES pack; it only matters as a fallback.
-4. ~~The second user's phone model~~ ✅ (2026-11-30): Galaxy S24+ SM-S926B (Exynos 2400).
+1. The users on 0.3.0: their feedback on the joined export and off-charger transcription, and
+   Parakeet's speed and battery on their phones. (A real day already ran on a user's phone, 2026-11-30.)
+2. Phase 1 gap check on a full day, then the offline-storage sync.
+3. Decide the Google Drive automatic copy (ADR 0001 follow-up, OAuth client) — proposed 2026-11-30.
+4. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
+5. ML Kit basic, whenever Google delivers its es-ES pack; it only matters as a fallback.
+6. ~~The second user's phone model~~ ✅ (2026-11-30): Galaxy S24+ SM-S926B (Exynos 2400).
 
 ## Phases
 
