@@ -3,6 +3,23 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-11-30 — 0.3.0 from the first user feedback
+
+**Done** — Ask: watch the first user's messages and work on their ideas (paraphrased; public
+repo). Built in 0.3.0 (versionCode 3): audio not transcribed yet listed and exportable;
+multi-select and «Whole day» exported as one Ogg (no silence between pieces, streamed with the new
+`OggOpus.Writer`), one `.txt` and one `.srt` timed on it; a Settings tab with «Transcribe without
+waiting to charge» (job 3, every 15 min, battery not low; on by default); non-breaking space in
+«battery 22 %». 72 JVM tests green (3 new). Emulator (API 36.1, es-MX, synthetic chunks): rows,
+selection, the 27.48 s joined Ogg decodes, text timed on it, a selected piece transcribed by the
+background job stayed selected (that bug was found and fixed here: selection is now by time
+range), the switch schedules and cancels job 3. App uninstalled and emulator closed.
+**Decided** — Roadmap 2026-11-30 «First user feedback»; ADR 0004 follow-up.
+**Pending** — Google Drive automatic copy (proposed, needs an ADR 0001 follow-up and an OAuth
+client); on-device speaker turns (proposed); 0.3.0 on the users' phones.
+**Blocked** — Nothing.
+**Notes** — The first real pendant day happened on a user's phone, not on the maintainer's.
+
 ## 2026-11-30 — Second user's phone model
 
 **Done** — Ask: the second user had answered about their phone (paraphrased; public repo). Read

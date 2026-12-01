@@ -32,7 +32,7 @@
     <string name="tab_search">Search</string>
     <string name="tab_pendant">Pendant</string>
     <string name="card_listening">Listening</string>
-    <string name="card_connected_battery">%1$s connected · battery %2$d %%</string>
+    <string name="card_connected_battery">%1$s connected · battery %2$d\u00A0%%</string>
     <string name="card_connected">%1$s connected</string>
     <string name="card_off">Pendant off</string>
     <string name="action_pause">Pause</string>
@@ -62,7 +62,7 @@
     <string name="status_searching">Looking for the pendant</string>
     <string name="status_connecting">Connecting to the pendant</string>
     <string name="status_recording">Recording from the pendant</string>
-    <string name="status_with_battery">%1$s · battery %2$d %%</string>
+    <string name="status_with_battery">%1$s · battery %2$d\u00A0%%</string>
 
     <!-- Notifications -->
     <string name="notice_resumed">The pendant is recording again.</string>
@@ -100,4 +100,19 @@
     <string name="back">Back</string>
     <string name="search_nothing_found">Nothing found.</string>
     <string name="channel_transcription">Transcription</string>
+
+    <!-- Selection and audio not transcribed yet -->
+    <string name="select">Select</string>
+    <string name="select_day">Whole day</string>
+    <string name="unselect_day">Clear day</string>
+    <string name="select_hint">Tap the conversations to export together.</string>
+    <string name="selected_summary">Selected: %1$d · %2$s</string>
+    <string name="audio_only">Not transcribed yet · audio ready</string>
+    <string name="untranscribed_meta">%1$s · not transcribed yet</string>
+    <string name="untranscribed_body">This audio is not transcribed yet. You can already export it.</string>
+    <string name="tab_settings">Settings</string>
+    <string name="transcription_section">Transcription</string>
+    <string name="transcribe_any_time">Transcribe without waiting to charge</string>
+    <string name="transcribe_any_time_note">Every few minutes, as long as the battery is not low. An hour of audio uses about 1\u00A0% of the battery. Off: only while charging.</string>
+    <string name="transcribe_note_any_time">No internet. It carries on by itself every few minutes.</string>
 </resources>

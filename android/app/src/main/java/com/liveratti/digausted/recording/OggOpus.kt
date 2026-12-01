@@ -38,6 +38,55 @@ object OggOpus {
         return out.toByteArray()
     }
 
+    /**
+     * The same file as [write], streamed to [out] packet by packet, so a whole day of audio is
+     * never held in memory. One page is held back until the next one fills, so the last page
+     * written by [finish] can carry end-of-stream.
+     */
+    class Writer(private val out: java.io.OutputStream, private val serial: Int, comments: List<String> = emptyList()) {
+        private var sequence = 0
+        private var granule = 0L
+        private val group = ArrayList<ByteArray>(PACKETS_PER_PAGE)
+        private var held: List<ByteArray>? = null
+        private var heldGranule = 0L
+
+        init {
+            out.write(page(listOf(head()), granule = 0, serial, sequence++, bos = true, eos = false))
+            out.write(page(listOf(tags(comments)), granule = 0, serial, sequence++, bos = false, eos = false))
+        }
+
+        /** Audio written so far, in 48 kHz samples. */
+        val samples48k: Long get() = granule
+
+        fun add(packet: ByteArray) {
+            group += packet
+            granule += samples48k(packet)
+            if (group.size == PACKETS_PER_PAGE) {
+                flushHeld(eos = false)
+                held = ArrayList(group)
+                heldGranule = granule
+                group.clear()
+            }
+        }
+
+        /** Writes what is left with end-of-stream on the last page. */
+        fun finish() {
+            if (group.isEmpty()) {
+                if (held != null) flushHeld(eos = true)
+                else out.write(page(emptyList(), granule = 0, serial, sequence++, bos = false, eos = true))
+                return
+            }
+            flushHeld(eos = false)
+            out.write(page(group, granule, serial, sequence++, bos = false, eos = true))
+            group.clear()
+        }
+
+        private fun flushHeld(eos: Boolean) {
+            held?.let { out.write(page(it, heldGranule, serial, sequence++, bos = false, eos = eos)) }
+            held = null
+        }
+    }
+
     /** RFC 7845 §5.1, mono, channel mapping family 0. */
     fun head(preSkip: Int = 0): ByteArray = ByteArrayOutputStream().apply {
         write("OpusHead".toByteArray(Charsets.US_ASCII))

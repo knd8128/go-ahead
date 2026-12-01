@@ -89,7 +89,9 @@ class TranscribeService : Service() {
 
 /**
  * The charging half of ADR 0001: while the phone charges, a job drains whatever is pending, a
- * slice of [SLICE_MS] at a time (a plain job gets about ten minutes). Transcription resumes
+ * slice of [SLICE_MS] at a time (a plain job gets about ten minutes). When the user leaves
+ * «transcribe without charging» on (the default), a second schedule of the same job runs every
+ * 15 minutes off the charger too, as long as the battery is not low. Transcription resumes
  * where it stopped, so slices add up; the job comes back every [PERIOD_MS] while there is work.
  */
 class ChargingJob : JobService() {
@@ -106,19 +108,49 @@ class ChargingJob : JobService() {
 
     companion object {
         private const val ID = 2
+        /** The same job without the charger, when the user chose «transcribe without charging». */
+        private const val ANY_TIME_ID = 3
         const val SLICE_MS = 8 * 60_000L
         private const val PERIOD_MS = 30 * 60_000L
+        private const val ANY_TIME_PERIOD_MS = 15 * 60_000L
+        private const val PREFS = "transcription"
+        private const val KEY_ANY_TIME = "any_time"
+
+        /**
+         * Whether transcription also runs off the charger. On by default: Parakeet costs about
+         * 48 mAh per hour of audio (Phase 0), and the users would rather not wait for the night.
+         */
+        fun anyTime(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ANY_TIME, true)
+
+        fun setAnyTime(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ANY_TIME, on).apply()
+            schedule(context)
+        }
 
         /** Idempotent: leaves an already scheduled job alone so its period is not reset. */
         fun schedule(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            if (scheduler.getPendingJob(ID) != null) return
-            val job = JobInfo.Builder(ID, ComponentName(context, ChargingJob::class.java))
-                .setRequiresCharging(true)
-                .setPersisted(true)
-                .setPeriodic(PERIOD_MS)
-                .build()
-            scheduler.schedule(job)
+            if (scheduler.getPendingJob(ID) == null) {
+                scheduler.schedule(
+                    JobInfo.Builder(ID, ComponentName(context, ChargingJob::class.java))
+                        .setRequiresCharging(true)
+                        .setPersisted(true)
+                        .setPeriodic(PERIOD_MS)
+                        .build(),
+                )
+            }
+            if (!anyTime(context)) {
+                scheduler.cancel(ANY_TIME_ID)
+            } else if (scheduler.getPendingJob(ANY_TIME_ID) == null) {
+                scheduler.schedule(
+                    JobInfo.Builder(ANY_TIME_ID, ComponentName(context, ChargingJob::class.java))
+                        .setRequiresBatteryNotLow(true)
+                        .setPersisted(true)
+                        .setPeriodic(ANY_TIME_PERIOD_MS)
+                        .build(),
+                )
+            }
         }
     }
 }

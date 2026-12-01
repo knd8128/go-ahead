@@ -2,7 +2,8 @@
 
 The Omi pendant's BLE link (ported from an earlier, unpublished Android client, uploads removed),
 the local record (ADR 0003), and transcription on the phone with export (ADR 0004). Tabs Today /
-Search / Pendant; a conversation opens with its text and «Export audio» / «Export text».
+Search / Settings; a conversation opens with its text and «Export audio» / «Export text»; audio
+not transcribed yet is listed too, and several rows or a whole day export as one file.
 
 Two things are not in git and must be fetched once:
 

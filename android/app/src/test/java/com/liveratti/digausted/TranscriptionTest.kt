@@ -14,6 +14,7 @@ import com.liveratti.digausted.transcription.SpeechEngine
 import com.liveratti.digausted.transcription.SpeechGate
 import com.liveratti.digausted.transcription.TranscriptStore
 import com.liveratti.digausted.transcription.Transcriber
+import com.liveratti.digausted.transcription.Untranscribed
 import java.io.File
 import java.nio.file.Files
 import java.time.ZoneId
@@ -207,6 +208,54 @@ class TranscriptionTest {
         assertEquals(3 * 1500 + 1500, OggReader.audioPackets(bytes).size)
         assertEquals(1500, OggReader.audioPackets(bytes).count { it.contentEquals(Export.SILENCE_20MS) })
         assertEquals(960, OggOpus.samples48k(Export.SILENCE_20MS))
+    }
+
+    @Test
+    fun `audio not transcribed yet is grouped after the cursor, by holes and double taps`() {
+        val m = 60_000L
+        val chunks = listOf(t0 to 30_000L, t0 + 30_000 to 30_000L, t0 + 10 * m to 30_000L, t0 + 10 * m + 30_000 to 30_000L, t0 + 11 * m to 30_000L)
+        // Cursor halfway through the second chunk; a 9 min hole; a double tap during the fourth chunk.
+        val u = Conversations.untranscribed(chunks, cursorMs = t0 + 45_000, ends = listOf(t0 + 10 * m + 59_000))
+        assertEquals(
+            listOf(Untranscribed(t0 + 45_000, t0 + 60_000), Untranscribed(t0 + 10 * m, t0 + 11 * m), Untranscribed(t0 + 11 * m, t0 + 11 * m + 30_000)),
+            u,
+        )
+        assertTrue(Conversations.untranscribed(chunks, cursorMs = t0 + 12 * m, ends = emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `a selection is one Ogg with nothing between its pieces, and its srt follows that clock`() {
+        val m = 60_000L
+        val audio = store(t0, t0 + 30_000, t0 + 10 * m, t0 + 10 * m + 60_000) // 30 s hole inside the second piece
+        val a = Conversation(listOf(Segment(t0 + 1_000, t0 + 2_000, "Uno."), Segment(t0 + 50_000, t0 + 52_000, "Dos.")))
+        val b = Conversation(listOf(Segment(t0 + 10 * m + 1_000, t0 + 10 * m + 2_000, "Tres."), Segment(t0 + 10 * m + 70_000, t0 + 10 * m + 71_000, "Cuatro.")))
+        val groups = Export.groups(listOf(b.startMs to b.endMs, a.startMs to a.endMs), audio.chunks("2026-11-30"))
+        assertEquals(listOf(2, 2), groups.map { it.size })
+        val out = java.io.ByteArrayOutputStream()
+        val joined = Export.joinOgg(groups, out)
+        assertEquals(listOf(Export.Placed(t0, 0), Export.Placed(t0 + 10 * m, 60_000)), joined.placed)
+        assertEquals(joined.placed, Export.layout(groups).placed)
+        val bytes = out.toByteArray()
+        assertEquals((60_000L + 90_000) * 48, OggReader.pages(bytes).last().granule)
+        assertEquals(1500, OggReader.audioPackets(bytes).count { it.contentEquals(Export.SILENCE_20MS) })
+        assertEquals(
+            "1\n00:00:01,000 --> 00:00:02,000\nUno.\n\n2\n00:00:50,000 --> 00:00:52,000\nDos.\n\n3\n00:01:01,000 --> 00:01:02,000\nTres.\n\n4\n00:02:10,000 --> 00:02:11,000\nCuatro.\n\n",
+            Export.srt(listOf(b, a), joined),
+        )
+        assertTrue(Export.txt(listOf(b, a), utc).startsWith("2026-11-30 10:00–10:00\n\n10:00:01  Uno.\n10:00:50  Dos.\n\n2026-11-30 10:10–10:11"))
+        assertEquals("2026-11-30_1000-1011", Export.baseName(a.startMs, b.endMs, utc))
+        // Overlapping pieces share their chunk instead of writing it twice.
+        assertEquals(listOf(1), Export.groups(listOf(t0 to t0 + 10_000, t0 + 20_000 to t0 + 25_000), audio.chunks("2026-11-30")).map { it.size })
+    }
+
+    @Test
+    fun `the streaming Ogg writer makes the same bytes as the whole-file one`() {
+        for (n in listOf(1, 50, 120)) {
+            val packets = List(n) { i -> ByteArray(20 + i % 7).also { it[0] = (31 shl 3).toByte() } }
+            val out = java.io.ByteArrayOutputStream()
+            OggOpus.Writer(out, serial = 7, comments = listOf("A=1")).apply { packets.forEach { add(it) }; finish() }
+            assertTrue("n=$n", OggOpus.write(packets, serial = 7, comments = listOf("A=1")).contentEquals(out.toByteArray()))
+        }
     }
 
     // -- resampler -----------------------------------------------------------------------

@@ -27,7 +27,7 @@
     <string name="tab_search">Buscar</string>
     <string name="tab_pendant">Collar</string>
     <string name="card_listening">Escuchando</string>
-    <string name="card_connected_battery">%1$s conectado · batería %2$d %%</string>
+    <string name="card_connected_battery">%1$s conectado · batería %2$d\u00A0%%</string>
     <string name="card_connected">%1$s conectado</string>
     <string name="card_off">Collar apagado</string>
     <string name="action_pause">Pausar</string>
@@ -47,7 +47,7 @@
     <string name="status_searching">Buscando el collar</string>
     <string name="status_connecting">Conectando con el collar</string>
     <string name="status_recording">Grabando del collar</string>
-    <string name="status_with_battery">%1$s · batería %2$d %%</string>
+    <string name="status_with_battery">%1$s · batería %2$d\u00A0%%</string>
 
     <string name="notice_resumed">El collar vuelve a grabar.</string>
     <string name="channel_ongoing">Collar conectado</string>
@@ -82,4 +82,19 @@
     <string name="back">Atrás</string>
     <string name="search_nothing_found">No se encontró nada.</string>
     <string name="channel_transcription">Transcripción</string>
+
+    <!-- Selección y audio sin transcribir -->
+    <string name="select">Seleccionar</string>
+    <string name="select_day">Todo el día</string>
+    <string name="unselect_day">Quitar el día</string>
+    <string name="select_hint">Toca las conversaciones que quieres exportar juntas.</string>
+    <string name="selected_summary">Seleccionadas: %1$d · %2$s</string>
+    <string name="audio_only">Sin transcribir todavía · el audio ya está</string>
+    <string name="untranscribed_meta">%1$s · sin transcribir todavía</string>
+    <string name="untranscribed_body">Este audio todavía no está transcrito. Ya lo puedes exportar.</string>
+    <string name="tab_settings">Configuración</string>
+    <string name="transcription_section">Transcripción</string>
+    <string name="transcribe_any_time">Transcribir sin esperar a cargar</string>
+    <string name="transcribe_any_time_note">Cada pocos minutos, mientras la batería no esté baja. Una hora de audio gasta cerca del 1\u00A0% de la batería. Apagado: solo mientras carga.</string>
+    <string name="transcribe_note_any_time">Sin internet. Sigue sola cada pocos minutos.</string>
 </resources>

@@ -71,3 +71,28 @@ measured with Silero VAD cuts of at most 20 s; it is a 670 MB model and the app 
   segments, 88 % word-sequence agreement with the Phase 0 bench output on the phone; exported Ogg
   264.62 s; share sheet opens for audio and for text. The charging job is scheduled (periodic,
   persisted); its run while charging is not verified yet.
+
+## Follow-up — 2026-11-30: audio before text, joined exports, transcription off the charger
+
+After the first day on a user's phone (0.2.0):
+
+- **Audio not transcribed yet is listed** (`Conversations.untranscribed`): everything after a
+  day's cursor, grouped by the same rule as conversations (a double tap, or 3 min without audio
+  between chunks). Its rows say it is not transcribed yet and export audio only. Nothing is
+  stored for it; it is read from the chunks and the cursor like everything else.
+- **Several pieces export as one file.** Rows (or a whole day) are selected and exported as one
+  Ogg: holes inside a piece are filled with silence as before, nothing is added *between* pieces,
+  so a day's file is its audio, not 24 h. The `.txt` holds each conversation with its clock
+  times; the `.srt` is timed on that same joined file (`Export.layout`, from the chunks' recorded
+  lengths, without reading audio). The Ogg is streamed to disk (`OggOpus.Writer`), never held
+  in memory. The selection is kept as time ranges, so a piece transcribed while selected stays
+  selected.
+- **Transcription off the charger** is a setting, on by default: a second schedule of the same
+  job, every 15 min with `setRequiresBatteryNotLow`, no charger. The charging schedule stays.
+  Reason: the users would rather not wait for the night, and Parakeet costs about 48 mAh per hour
+  of audio (Phase 0). Turning it off cancels that schedule.
+
+Verified on the emulator (API 36.1) with synthetic Spanish chunks: untranscribed rows, «Whole
+day» → one 27.48 s Ogg of three pieces (27.456 s of chunks) that ffmpeg decodes; `.txt`/`.srt`
+timed on it; a selected piece transcribed by the background job stays selected; the switch
+schedules and cancels job 3. 72 JVM tests (3 new). Not yet seen on a user's phone.

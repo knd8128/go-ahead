@@ -13,7 +13,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +83,7 @@ import com.liveratti.digausted.transcription.Conversations
 import com.liveratti.digausted.transcription.Export
 import com.liveratti.digausted.transcription.TranscribeService
 import com.liveratti.digausted.transcription.TranscriptionHost
+import com.liveratti.digausted.transcription.Untranscribed
 import com.liveratti.digausted.ui.GoAheadTheme
 import com.liveratti.digausted.ui.Palette
 import java.io.File
@@ -93,8 +96,10 @@ import java.util.Locale
 
 /**
  * The app's three tabs, in the look of design proposal A: Today (the pendant's state and what
- * is recorded and transcribed on the phone), Search (over the transcripts), and Pendant (its
- * settings); a conversation opens over the tabs with its text and its two exports (ADR 0004).
+ * is recorded and transcribed on the phone), Search (over the transcripts), and Settings (the
+ * pendant's and transcription's); a conversation opens over the tabs with its text and its two exports (ADR 0004).
+ * Audio not transcribed yet is listed too, so it can be exported without waiting; several
+ * conversations, or whole days, can be selected and exported as one audio file and one text.
  *
  * ⚠️ Bluetooth is asked for HERE, when the pendant is turned on, and nowhere else. The screen
  * can END a mute but never start one: only the hold on the pendant starts it. «Pause» turns the
@@ -122,7 +127,16 @@ class MainActivity : ComponentActivity() {
     private val pending = mutableStateOf(mapOf<String, Long>())
     private val conversations = mutableStateOf(mapOf<String, List<Conversation>>())
     private val modelAvailable = mutableStateOf(true)
+    private val untranscribed = mutableStateOf(mapOf<String, List<Untranscribed>>())
     private val opened = mutableStateOf<Pair<String, Long>?>(null)
+    private val selecting = mutableStateOf(false)
+    private val anyTime = mutableStateOf(true)
+    /**
+     * Selected time ranges (epoch ms), not row keys: audio that gets transcribed while selected
+     * becomes a conversation with a slightly different start, and must stay selected.
+     */
+    private val selected = mutableStateOf(setOf<LongRange>())
+    private var lastAudioRead = 0L
     private var lastPhase = TranscriptionHost.Phase.IDLE
     private var lastRead = 0L
     private val onTranscription: (TranscriptionHost.Status) -> Unit = { s ->
@@ -158,13 +172,21 @@ class MainActivity : ComponentActivity() {
         host = PendantHost.of(this)
         transcription = TranscriptionHost.of(this)
         ChargingJob.schedule(this)
+        anyTime.value = ChargingJob.anyTime(this)
         read()
         setContent { GoAheadTheme { App() } }
     }
 
     override fun onResume() {
         super.onResume()
-        host.onStatus = { s -> main.post { status.value = s; counts() } }
+        host.onStatus = { s ->
+            main.post {
+                status.value = s
+                counts()
+                val now = System.currentTimeMillis()
+                if (now - lastAudioRead > 10_000) readTranscripts()
+            }
+        }
         transcription.listen(onTranscription)
         tStatus.value = transcription.status
         read()
@@ -180,15 +202,21 @@ class MainActivity : ComponentActivity() {
 
     /** Transcripts and what is still pending, read off the main thread. */
     private fun readTranscripts() {
+        lastAudioRead = System.currentTimeMillis()
         io.execute {
             val ends = synchronized(host.store) { host.store.conversationEnds() }
             val byDay = transcription.transcripts.days().associateWith { day ->
                 Conversations.of(transcription.transcripts.segments(day), ends)
             }
+            val audioDays = synchronized(host.store) { host.store.days().associateWith { host.store.chunks(it) } }
+            val notYet = audioDays.mapValues { (day, chunks) ->
+                Conversations.untranscribed(chunks.map { it.startedAtMs to it.durationMs }, transcription.transcripts.cursor(day), ends)
+            }
             val waiting = transcription.pending().toMap()
             val model = transcription.models.ready() || transcription.models.bundled()
             main.post {
                 conversations.value = byDay
+                untranscribed.value = notYet
                 pending.value = waiting
                 modelAvailable.value = model
             }
@@ -199,8 +227,36 @@ class MainActivity : ComponentActivity() {
         TranscribeService.start(this)
     }
 
-    private fun conversation(key: Pair<String, Long>?): Conversation? =
-        key?.let { (day, start) -> conversations.value[day]?.firstOrNull { it.startMs == start } }
+    /** A row of the Today list: a transcribed conversation, or audio not transcribed yet. */
+    private data class Item(val day: String, val startMs: Long, val endMs: Long, val conversation: Conversation?) {
+        val key get() = day to startMs
+        val durationMs get() = endMs - startMs
+    }
+
+    /** A day's rows, newest first. */
+    private fun items(day: String): List<Item> =
+        (conversations.value[day].orEmpty().map { Item(day, it.startMs, it.endMs, it) } +
+            untranscribed.value[day].orEmpty().map { Item(day, it.startMs, it.endMs, null) })
+            .sortedByDescending { it.startMs }
+
+    private fun item(key: Pair<String, Long>?): Item? =
+        key?.let { (day, start) -> items(day).firstOrNull { it.startMs == start } }
+
+    private fun selectedItems(): List<Item> =
+        days.value.flatMap { (day, _) -> items(day) }.filter { isPicked(it) }.sortedBy { it.startMs }
+
+    private fun isPicked(item: Item): Boolean =
+        selected.value.any { it.first < item.endMs && it.last > item.startMs }
+
+    private fun toggle(item: Item) {
+        selected.value = if (isPicked(item)) selected.value.filterNot { it.first < item.endMs && it.last > item.startMs }.toSet()
+        else selected.value + setOf(item.startMs..item.endMs)
+    }
+
+    private fun stopSelecting() {
+        selecting.value = false
+        selected.value = emptySet()
+    }
 
     // -- export --------------------------------------------------------------------------
 
@@ -211,25 +267,32 @@ class MainActivity : ComponentActivity() {
 
     private fun uri(f: File): Uri = FileProvider.getUriForFile(this, "$packageName.export", f)
 
-    private fun exportAudio(c: Conversation) {
-        io.execute {
-            val chunks = synchronized(host.store) { host.store.chunks(host.store.dayOf(c.startMs)) }
-            val file = File(exportDir(), Export.baseName(c, ZoneId.systemDefault()) + ".ogg")
-            file.writeBytes(Export.joinOgg(Export.chunksOf(c, chunks)))
-            main.post { share(listOf(file), "audio/ogg") }
-        }
-    }
-
-    private fun exportText(c: Conversation) {
+    /**
+     * [items] as one file: the audio as one Ogg (silence filled inside each piece, nothing
+     * between pieces), or the text of the transcribed ones as `.txt` and `.srt` timed on that
+     * same audio.
+     */
+    private fun export(items: List<Item>, audio: Boolean) {
+        if (items.isEmpty()) return
         io.execute {
             val zone = ZoneId.systemDefault()
-            val chunks = synchronized(host.store) { host.store.chunks(host.store.dayOf(c.startMs)) }
-            val audioStart = Export.chunksOf(c, chunks).firstOrNull()?.startedAtMs ?: c.startMs
+            val chunks = synchronized(host.store) { items.map { it.day }.distinct().flatMap { host.store.chunks(it) } }
+            val groups = Export.groups(items.map { it.startMs to it.endMs }, chunks)
+            val single = items.singleOrNull()?.conversation
+            val base = if (single != null) Export.baseName(single, zone)
+                else Export.baseName(items.minOf { it.startMs }, items.maxOf { it.endMs }, zone)
             val dir = exportDir()
-            val base = Export.baseName(c, zone)
-            val txt = File(dir, "$base.txt").apply { writeText(Export.txt(c, zone)) }
-            val srt = File(dir, "$base.srt").apply { writeText(Export.srt(c, audioStart)) }
-            main.post { share(listOf(txt, srt), "text/*") }
+            if (audio) {
+                val file = File(dir, "$base.ogg")
+                file.outputStream().buffered().use { Export.joinOgg(groups, it) }
+                main.post { share(listOf(file), "audio/ogg") }
+            } else {
+                val said = items.mapNotNull { it.conversation }
+                val joined = Export.layout(groups)
+                val txt = File(dir, "$base.txt").apply { writeText(Export.txt(said, zone)) }
+                val srt = File(dir, "$base.srt").apply { writeText(Export.srt(said, joined)) }
+                main.post { share(listOf(txt, srt), "text/*") }
+            }
         }
     }
 
@@ -293,22 +356,23 @@ class MainActivity : ComponentActivity() {
     private enum class Tab(val label: Int, val icon: Int) {
         TODAY(R.string.tab_today, R.drawable.ic_home),
         SEARCH(R.string.tab_search, R.drawable.ic_search),
-        PENDANT(R.string.tab_pendant, R.drawable.ic_pendant),
+        SETTINGS(R.string.tab_settings, R.drawable.ic_settings),
     }
 
     @Composable
     private fun App() {
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
-        val open = conversation(opened.value)
+        val open = item(opened.value)
         if (open != null) {
             BackHandler { opened.value = null }
             ConversationScreen(open)
             return
         }
+        if (selecting.value) BackHandler { stopSelecting() }
         Scaffold(
             containerColor = Palette.Paper,
             bottomBar = {
-                NavigationBar(containerColor = Palette.NavBar) {
+                if (selecting.value && tab == Tab.TODAY) SelectionBar() else NavigationBar(containerColor = Palette.NavBar) {
                     for (t in Tab.entries) {
                         NavigationBarItem(
                             selected = tab == t,
@@ -330,7 +394,7 @@ class MainActivity : ComponentActivity() {
             when (tab) {
                 Tab.TODAY -> Page(padding) { Today() }
                 Tab.SEARCH -> Page(padding) { Search() }
-                Tab.PENDANT -> Page(padding) { Pendant() }
+                Tab.SETTINGS -> Page(padding) { Settings() }
             }
         }
         if (confirmingForget.value) ForgetDialog()
@@ -366,19 +430,32 @@ class MainActivity : ComponentActivity() {
 
         TranscriptionCard()
 
-        SectionLabel(stringResource(R.string.conversations))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel(stringResource(R.string.conversations))
+            Spacer(Modifier.weight(1f))
+            if (days.value.isNotEmpty()) {
+                TextButton(onClick = { if (selecting.value) stopSelecting() else selecting.value = true }) {
+                    Text(stringResource(if (selecting.value) R.string.cancel else R.string.select), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                }
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (days.value.isEmpty()) {
                 Card { Text(stringResource(R.string.no_audio_yet), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
             }
             for ((day, ms) in days.value.take(14)) {
-                Text("${dayLabel(day)} · ${duration(ms)}", style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.padding(top = 4.dp))
-                val list = conversations.value[day].orEmpty()
-                for (c in list.reversed()) ConversationRow(day, c)
-                val waiting = pending.value[day] ?: 0L
-                if (waiting > 0) {
-                    Card { Text(stringResource(R.string.waiting_amount, duration(waiting)), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
-                } else if (list.isEmpty()) {
+                val list = items(day)
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${dayLabel(day)} · ${duration(ms)}", style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.weight(1f))
+                    if (selecting.value && list.isNotEmpty()) {
+                        val all = list.all { isPicked(it) }
+                        TextButton(onClick = { list.filter { isPicked(it) == all }.forEach { toggle(it) } }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text(stringResource(if (all) R.string.unselect_day else R.string.select_day), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                        }
+                    }
+                }
+                for (i in list) ItemRow(i)
+                if (list.isEmpty()) {
                     Card { Text(stringResource(R.string.no_speech_day), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
                 }
             }
@@ -479,7 +556,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (modelAvailable.value) {
-                Text(stringResource(R.string.transcribe_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                Text(stringResource(if (anyTime.value) R.string.transcribe_note_any_time else R.string.transcribe_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
             }
             if (!running && waiting > 0 && modelAvailable.value) {
                 Button(
@@ -501,36 +578,90 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** «18:05 – 18:22 · 17 min» and the first words, in quotes. Opens the conversation. */
+    /** A search hit: opens the conversation. */
     @Composable
-    private fun ConversationRow(day: String, c: Conversation, highlight: String? = null) {
+    private fun ConversationRow(day: String, c: Conversation, highlight: String? = null) =
+        ItemRow(Item(day, c.startMs, c.endMs, c), highlight, selectable = false)
+
+    /**
+     * «18:05 – 18:22 · 17 min» and the first words in quotes, or «not transcribed yet» for audio
+     * the transcriber has not reached. A tap opens it; a long press, or a tap while selecting,
+     * selects it.
+     */
+    @Composable
+    private fun ItemRow(item: Item, highlight: String? = null, selectable: Boolean = true) {
+        val picked = selectable && isPicked(item)
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Palette.Card, RoundedCornerShape(14.dp))
-                .clickable { opened.value = day to c.startMs }
+                .background(if (picked) Palette.AccentSoft else Palette.Card, RoundedCornerShape(14.dp))
+                .then(if (picked) Modifier.border(BorderStroke(1.5.dp, Palette.Accent), RoundedCornerShape(14.dp)) else Modifier)
+                .combinedClickable(
+                    onClick = { if (selectable && selecting.value) toggle(item) else opened.value = item.key },
+                    onLongClick = if (selectable) ({ selecting.value = true; toggle(item) }) else null,
+                )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                stringResource(R.string.time_range, clock(c.startMs), clock(c.endMs), duration(c.durationMs)),
+                stringResource(R.string.time_range, clock(item.startMs), clock(item.endMs), duration(item.durationMs)),
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.Meta,
             )
+            val c = item.conversation
+            if (c != null) {
+                Text(
+                    stringResource(R.string.quote_preview, snippet(c.text, highlight)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Palette.Ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(stringResource(R.string.audio_only), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta)
+            }
+        }
+    }
+
+    /** Replaces the tabs while selecting: how much is picked and the two exports. */
+    @Composable
+    private fun SelectionBar() {
+        val items = selectedItems()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Palette.NavBar)
+                .navigationBarsPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
-                stringResource(R.string.quote_preview, snippet(c.text, highlight)),
-                style = MaterialTheme.typography.bodyLarge,
+                if (items.isEmpty()) stringResource(R.string.select_hint)
+                else stringResource(R.string.selected_summary, items.size, duration(items.sumOf { it.durationMs })),
+                style = MaterialTheme.typography.bodyMedium,
                 color = Palette.Ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = { export(items, audio = true) },
+                    enabled = items.isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) { Text(stringResource(R.string.export_audio), style = MaterialTheme.typography.labelLarge) }
+                OutlinedButton(
+                    onClick = { export(items, audio = false) },
+                    enabled = items.any { it.conversation != null },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) { Text(stringResource(R.string.export_text), style = MaterialTheme.typography.labelLarge, color = if (items.any { it.conversation != null }) Palette.Ink else Palette.Muted) }
+            }
         }
     }
 
     /** One conversation: its segments with the time from its start, silences, and the two exports. */
     @Composable
-    private fun ConversationScreen(c: Conversation) {
-        val day = host.store.dayOf(c.startMs)
+    private fun ConversationScreen(item: Item) {
+        val day = item.day
+        val c = item.conversation
         Column(
             Modifier
                 .fillMaxSize()
@@ -542,8 +673,12 @@ class MainActivity : ComponentActivity() {
                     Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = Palette.Ink, modifier = Modifier.size(24.dp))
                 }
                 Column {
-                    Text(stringResource(R.string.day_and_time, dayLabel(day), clock(c.startMs)), style = MaterialTheme.typography.titleLarge, color = Palette.Ink)
-                    Text(stringResource(R.string.conversation_meta, duration(c.durationMs)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                    Text(stringResource(R.string.day_and_time, dayLabel(day), clock(item.startMs)), style = MaterialTheme.typography.titleLarge, color = Palette.Ink)
+                    Text(
+                        stringResource(if (c != null) R.string.conversation_meta else R.string.untranscribed_meta, duration(item.durationMs)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.Meta,
+                    )
                 }
             }
             Column(
@@ -553,13 +688,16 @@ class MainActivity : ComponentActivity() {
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                var previousEnd = c.startMs
-                for (seg in c.segments) {
+                if (c == null) {
+                    Text(stringResource(R.string.untranscribed_body), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta)
+                }
+                var previousEnd = item.startMs
+                for (seg in c?.segments.orEmpty()) {
                     val gap = seg.startMs - previousEnd
                     if (gap >= Conversations.SHOWN_GAP_MS) {
-                        SegmentLine(previousEnd - c.startMs, stringResource(R.string.no_speech_gap, duration(gap, seconds = true)), Palette.Meta)
+                        SegmentLine(previousEnd - item.startMs, stringResource(R.string.no_speech_gap, duration(gap, seconds = true)), Palette.Meta)
                     }
-                    SegmentLine(seg.startMs - c.startMs, seg.text, Palette.Ink)
+                    SegmentLine(seg.startMs - item.startMs, seg.text, Palette.Ink)
                     previousEnd = seg.endMs
                 }
             }
@@ -567,11 +705,13 @@ class MainActivity : ComponentActivity() {
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(onClick = { exportAudio(c) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                OutlinedButton(onClick = { export(listOf(item), audio = true) }, modifier = Modifier.weight(1f).height(48.dp)) {
                     Text(stringResource(R.string.export_audio), style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
                 }
-                OutlinedButton(onClick = { exportText(c) }, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text(stringResource(R.string.export_text), style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+                if (c != null) {
+                    OutlinedButton(onClick = { export(listOf(item), audio = false) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                        Text(stringResource(R.string.export_text), style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+                    }
                 }
             }
         }
@@ -657,8 +797,9 @@ class MainActivity : ComponentActivity() {
     // -- Pendant -------------------------------------------------------------------------
 
     @Composable
-    private fun Pendant() {
-        Text(stringResource(R.string.tab_pendant), style = MaterialTheme.typography.headlineLarge)
+    private fun Settings() {
+        Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineLarge)
+        SectionLabel(stringResource(R.string.tab_pendant))
         Card {
             SwitchRow(stringResource(R.string.use_pendant), enabled.value) { flip(it) }
             Text(stringResource(R.string.omi_app_warning), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
@@ -701,6 +842,15 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+
+        SectionLabel(stringResource(R.string.transcription_section))
+        Card {
+            SwitchRow(stringResource(R.string.transcribe_any_time), anyTime.value) {
+                ChargingJob.setAnyTime(this@MainActivity, it)
+                anyTime.value = it
+            }
+            Text(stringResource(R.string.transcribe_any_time_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
         }
 
         pinned.value?.let { which ->

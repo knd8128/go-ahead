@@ -8,6 +8,15 @@ data class Conversation(val segments: List<Segment>) {
     val text: String get() = segments.joinToString(" ") { it.text }
 }
 
+/**
+ * Recorded audio the transcriber has not reached yet, grouped the way conversations are (a
+ * double tap or [Conversations.SILENCE_SPLIT_MS] without audio ends one). It can be listened to
+ * and exported before it has any text.
+ */
+data class Untranscribed(val startMs: Long, val endMs: Long) {
+    val durationMs: Long get() = endMs - startMs
+}
+
 object Conversations {
     /** This much silence between two segments ends a conversation. */
     const val SILENCE_SPLIT_MS = 3 * 60_000L
@@ -31,6 +40,23 @@ object Conversations {
             if (split) out += mutableListOf(s) else out.last() += s
         }
         return out.map { Conversation(it) }
+    }
+
+    /**
+     * The audio of a day after its transcription [cursorMs], split where a [ends] double tap or
+     * a [SILENCE_SPLIT_MS] hole between chunks falls. [chunks] are (start, duration) in epoch ms.
+     */
+    fun untranscribed(chunks: List<Pair<Long, Long>>, cursorMs: Long, ends: List<Long>): List<Untranscribed> {
+        val out = mutableListOf<Untranscribed>()
+        for ((start, length) in chunks.sortedBy { it.first }) {
+            val end = start + length
+            if (end <= cursorMs) continue
+            val from = maxOf(start, cursorMs)
+            val prev = out.lastOrNull()
+            val split = prev == null || from - prev.endMs >= SILENCE_SPLIT_MS || ends.any { it >= prev.startMs && it < from }
+            if (split) out += Untranscribed(from, end) else out[out.lastIndex] = prev.copy(endMs = maxOf(prev.endMs, end))
+        }
+        return out
     }
 
     /** Case- and accent-blind search («cancion» finds «canción»). */

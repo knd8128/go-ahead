@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stroke icon in the design proposal's style (24 px grid): three sliders. Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M4,7 L20,7 M4,12 L20,12 M4,17 L20,17"/>
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.8" android:fillColor="#FFFFFFFF" android:pathData="M9,5.2 A1.8,1.8 0 1,1 8.99,5.2 Z M15,10.2 A1.8,1.8 0 1,1 14.99,10.2 Z M7,15.2 A1.8,1.8 0 1,1 6.99,15.2 Z"/>
+</vector>

@@ -29,7 +29,7 @@ for every candidate, with the on-device-only engines measured on a real phone; A
 pendant's own counters do not explain, including what it stored offline.
 - Port the earlier Android bridge, drop everything that uploads ✅ (2026-11-30, `android/`, 56 JVM tests, emulator smoke)
 - Local record as Ogg Opus chunks, never evicted (ADR 0003) ✅ (2026-11-30)
-- First run with a real pendant on an Android phone 🚧 (app installed on a Pixel 11 Pro 2026-11-30; pendant not yet connected)
+- First run with a real pendant on an Android phone ✅ (2026-11-30, on a user's phone: connected, recording and transcribing; the gap check of the acceptance is still open)
 - Offline-storage sync 📐 (⚠️ `0x12` deletes on firmware < 3.0.21)
 
 ### Phase 2 — Transcription and export 🚧
@@ -39,8 +39,10 @@ in common messaging and storage apps.
 - Pipeline, segment log, conversations, «Transcribe now», charging job, export ✅ (2026-11-30, ADR 0004, emulator)
 - On a real phone with a real day of pendant audio 📐
 - Charging job seen draining a day 📐
+- On a user's phone with a real day of pendant audio ✅ (2026-11-30, reported by screenshot: 1 h 33 min, conversations listed)
+- Audio before transcription, multi-select and whole-day export as one file, transcription off the charger ✅ (2026-11-30, 0.3.0, ADR 0004 follow-up, emulator)
 - Audio player in the conversation screen (the design's scrubber) 📐
-- A day or a range as `.zip` (ADR 0001) 📐
+- ~~A day or a range as `.zip` (ADR 0001)~~ replaced by the joined export (one `.ogg`, one `.txt`, one `.srt`)
 
 ### Phase 3 — Search, polish and delivery 📐
 **Acceptance:** the users use it for a week and the worklog records what they reported.
@@ -49,6 +51,34 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-11-30 — First user feedback (0.2.0 → 0.3.0)
+A user ran 0.2.0 on a real day and sent feedback the same night (paraphrased; public repo).
+- **Asked**: select several conversations, or a whole day, and export them at once, audio and
+  text. **Done** in 0.3.0: «Select» on Today (or a long press), «Whole day» per day; one Ogg with
+  nothing between the pieces, one `.txt`, one `.srt` timed on that Ogg. Status: done.
+- **Asked**: see and export the audio without waiting for the transcription. **Done**: audio
+  after the cursor is listed as «not transcribed yet» and exports audio only. Status: done.
+- **Asked**: not wait for the charger to get text. **Done**: a Settings tab (replaces the Pendant
+  tab, which becomes its first section) with «Transcribe without waiting to charge», on by
+  default. Status: done.
+- **Noted**: the user sends the exported audio to a cloud assistant, which names the speakers and
+  splits the topics; the phone's text is good enough as context when that assistant is not
+  available. So the export is the product's main output. Status: agreed.
+- **Proposed**: an optional automatic copy of each day's audio and text to the user's own Google
+  Drive (the users pay for a large Google plan; a manual share to Drive already works). It needs
+  network access, Google sign-in with an OAuth client tied to the app's signing key, and a
+  follow-up to ADR 0001 (an export the user switched on once, to their own storage). Microsoft
+  storage was offered too and set aside as harder. Status: proposed.
+- **Proposed**: speaker turns on the phone («Voice 1 / Voice 2») with sherpa-onnx's speaker
+  diarization, measured like the recognizer. Names are out of reach on the phone. Status: proposed.
+- **Proposed**: the users' own laptops as a faster transcription server on their network, as an
+  option. Status: proposed.
+- **Noted**: Parakeet v3 is multilingual and once took a Spanish sentence for Portuguese on the
+  user's day. Whether to force Spanish is a Phase 0 question. Status: proposed.
+- **Fixed**: «battery 22 %» wrapped before the «%»; the space is now non-breaking. Status: done.
+- **Done**: 0.3.0 keeps the same signing key as 0.2.0 (same keystore), so it installs over it;
+  the key backup proposed below is still open. Status: done.
 
 ### 2026-11-30 — Phase 2: transcription on the phone
 - **Done**: 0.2.0 shipped to the users as a GitHub pre-release APK (sideload, debug key); later
