@@ -63,6 +63,22 @@ in common messaging and storage apps.
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
+### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
+
+- **No answer yet on 0.6.0.** Neither user said anything about the release between 12:34 and 15:10;
+  one acknowledged it, the other had not written since before it went out. So priority 1 stands
+  exactly as written this morning: the place file, the phones' sleeping of the app, and Parakeet's
+  speed and battery are all still unanswered, and all three need a real phone and a real day.
+  Status: agreed.
+- **Claude: a watch on the users' messages covers both of them, not only whoever sent the last
+  round of feedback.** The second user writes in his own thread and answers there; a watch on one
+  thread would have missed him. Status: done.
+- **Claude: the watch is one background process that ends when a message arrives, not a watch
+  re-armed every 30 minutes.** Re-arming spends a turn per half hour to report silence; the poll
+  interval (90 s) is unchanged, so nothing is learned later, and it gives up after 8 hours.
+  ⚠️ It lives in the session's scratchpad, so it is only a watch while the session is open.
+  Status: done.
+
 ### 2026-12-02 — Third round of user feedback (0.5.0 → 0.6.0)
 
 A user wrote at 11:40 after a morning on 0.5.0 (paraphrased; public repo); 0.6.0 answers all five

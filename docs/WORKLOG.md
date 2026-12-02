@@ -3,6 +3,35 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-02 (afternoon) — Waiting on the users' word about 0.6.0
+
+**Done** — No new ask: the standing one, Abraham: «arranca y respondeles cuando esvriban», the same
+one 0.6.0 was built under this morning. 0.6.0 went out at 12:34 and nothing was waiting for an
+answer: one user acknowledged it at 13:19 and was answered at 13:22; the other's last word is from
+12:28, before the release. Nothing was built. What was done is the watch on their messages, kept
+alive from 13:30 to 15:10 and checked to be really polling — its state file is rewritten on every
+successful poll, and it was 90 s old at the end of each stretch — so the quiet is theirs and not a
+watcher that had silently died.
+
+**Decided**
+- Claude: the watch covers **both** users, not only the author of the round of feedback. The watch
+  this session inherited listened to one thread; the second user writes in his own and had already
+  acknowledged 0.6.0 there. Session mechanics, no ADR.
+- Claude: a watch that expires every 30 minutes spends a turn per half hour to report silence, so
+  it was replaced by one background process on the same 90 s poll that ends — waking the session —
+  when a message actually arrives, or after 8 hours. Session mechanics, no ADR.
+
+**Pending** — The one open question of 0.6.0 is unchanged and can only be answered on a real phone:
+whether the place file now fills. The emulator never gives a position (`adb emu geo fix` leaves
+`last location=null`), so the fix shipped unverified and Settings → «Dónde se grabó» was built to
+say why when it writes nothing. Roadmap priority 1.
+
+**Blocked** — Nothing.
+
+**Notes** — The waiting process lives in this session's scratchpad and dies with the session: it is
+a watch for as long as the session is open, not a durable one. A watch that has to outlive a closed
+session belongs on a machine that stays up, not on this laptop.
+
 ## 2026-12-02 — 0.6.0: the third round, and the place file that was never written where he looks
 
 **Done** — Ask, Abraham: «arranca y respondeles cuando esvriban», after a user wrote at 11:40 with
