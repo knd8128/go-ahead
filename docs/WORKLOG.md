@@ -5,8 +5,12 @@ in here (see `CLAUDE.md`).
 
 ## 2026-12-02 — 0.6.0: the third round, and the place file that was never written where he looks
 
-**Done** — Ask: a user wrote at 11:40 with one bug and four asks after a morning on 0.5.0; work
-them and send both users a new version. All five are in 0.6.0 (versionCode 7).
+**Done** — Ask, Abraham: «arranca y respondeles cuando esvriban», after a user wrote at 11:40 with
+one bug and four asks following a morning on 0.5.0. All five are in 0.6.0 (versionCode 7).
+Earlier in the session he also asked that the second user be told not to press the pendant's
+button while putting it on the charger or while it charges: a hold of 3 s powers the pendant off
+(firmware, `OmiWire.OmiButton.LONG_TAP`), and off it neither records nor hands over what it has.
+Told, and written into `CLAUDE.md`'s gotchas so it is not re-derived.
 - **The place file.** He turned «Guardar dónde se grabó» on and found nothing. Two causes, both
   fixed. The file only ever existed in a share-sheet export — never in the Drive copy, which is
   where he reads everything — so the day's places now go to the day's folder in Drive. And the

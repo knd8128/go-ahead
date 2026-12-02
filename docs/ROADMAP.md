@@ -101,6 +101,9 @@ the same day. Each was taken as a requirement and built with the product's own p
   line only with the Drive copy on) and carries a «Detener» action, the same as turning the switch
   off. Settings adds «Detener y cerrar» and, while Android may still sleep the app, a row that
   opens Android's own battery-exemption screen — nothing is requested silently. Status: done.
+- **Noted**: a hold of 3 s on the pendant's button powers it off, so pressing it while the pendant
+  goes on the charger silently ends the recording. Both users were told; it is now a gotcha in
+  `CLAUDE.md` rather than something each session re-derives from `OmiWire.kt`. Status: done.
 - **Noted**: what no longer holds and what is still unverified. A real phone decides whether the
   place file now fills, since the emulator's location and the Samsung's sleeping of apps are both
   unlike the real thing. Status: noted.

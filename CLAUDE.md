@@ -50,4 +50,5 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 
 - ⚠️⚠️ The vendor's Omi app empties the pendant's offline memory into its cloud if it connects first. The pendant must not stay paired to it.
 - ⚠️ Whisper transcribes a whole conversation far better than 0.5–7 s VAD cuts (WER 20.5 % → 14.0 % on the same audio). Transcribe per conversation, not per cut.
+- ⚠️ A 3 s hold on the pendant's button powers it off (`OmiButton.LONG_TAP`), and off it neither records nor hands over what it stored: the button is not to be pressed while the pendant goes on the charger.
 - ⚠️ Pendant firmware ≥ 3.0.21 stores offline audio as a ring; older firmware as files, where command `0x12` DELETES a file.
