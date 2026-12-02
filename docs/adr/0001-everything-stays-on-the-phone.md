@@ -113,3 +113,35 @@ off until the user turns them on.
   permission: what that assertion protected — the pendant's BLE scan never dragging location in —
   is now checked where it belongs (`neverForLocation` on the scan, and no location in the
   pendant's own code).
+
+## Follow-up (2026-12-02, 0.6.0): the app as a bridge, the place file of its own, and the folder the user names
+
+The third round of user feedback asks for less of this ADR, not more: the user wants the audio and
+where it was recorded moved to his own Drive, and the text only when he has no internet. Nothing
+here leaves the phone that the user did not ask to leave it; what changes is how little can.
+
+- **Transcription is a switch** («Transcribe on this phone», on by default,
+  `ChargingJob.transcribeHere`). Off, both jobs are cancelled, «Transcribe now» refuses to start,
+  and no model is ever loaded, so the phone spends nothing on text. The audio is kept and copied
+  exactly as before; the segment log and its cursor are untouched, so turning it back on
+  transcribes what piled up (ADR 0004 follow-up).
+- **The place file is its own stream.** Beside the per-conversation text file, the day's fixes are
+  written as `hora,lat,lon` (`PlaceLog.csv`), which is the shape the user's assistant reads: it
+  goes to the day's folder in Drive as `places.csv` / `ubicaciones.csv` whether or not there is
+  text, and an export carries the same file for the piece it exported (`csvBetween`). The audio
+  and this file are what he hands over; the transcript stays out of both.
+- **A switch that is on and writes nothing is a defect.** Every try is remembered and Settings
+  says when the last fix was saved, how many there are, or why there is none (permission, the
+  phone's location off, no fix). Turning the switch on takes one fix at once, «Save one now» takes
+  one on demand, a try that gives nothing is retried a minute later instead of in ten, and what
+  the phone already knows (a fix under 15 min old) counts as the place rather than writing nothing.
+- **The top folder in Drive is named by the user** (`DriveCopy.setFolder`, default «Go Ahead»).
+  The ledger keys the folder by that name, so renaming sends what comes next to the new folder and
+  leaves what is already in Drive where it is; a ledger written before the name existed is adopted,
+  so an upgrade does not make a second folder.
+- **The recording outlives the window.** It was already a foreground service; now its notification
+  says the three things the user asked to see without opening the app — that it is running, the
+  pendant's battery, and what is already backed up — and carries a «Stop» action that is the same
+  as turning the switch off (so it does not come back at boot). Settings adds «Stop and close» and,
+  while Android may still sleep the app, a row that opens Android's own exemption screen
+  (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, never requested silently).

@@ -106,3 +106,21 @@ is itself a list of conversation groups, joined by the same `joinOgg` and timed 
 `layout`, and each part's text is trimmed to what is said inside it (`Export.said`). One part
 keeps the old name; several get `_1-3`, `_2-3`… Sizes come from the chunk files' lengths and the
 silence that joins them, so planning the cut reads no audio.
+
+## Follow-up (2026-12-02, 0.6.0): transcription is a setting, and audio that will have no text
+
+The user asked to be able to turn transcription off entirely and leave the app a bridge for the
+audio. This ADR does not change: the segment log per day and its cursor stay the record of what
+has been transcribed, so nothing is lost and nothing is transcribed twice.
+
+- Off, `ChargingJob.schedule` cancels both schedules, `mayRun` is false and `TranscribeService`
+  stops itself, so no engine is loaded. The cursor stays where it was; turning it back on
+  resumes there.
+- What the copy sends changes with it. With text, a conversation waits for its text and is copied
+  once settled, as before. Without, audio no longer waits for a transcript it will never get: the
+  day's pieces (`Conversations.untranscribed`, plus whatever already had text) are copied as
+  audio, each named by the moment it started (`Export.baseName(startMs, zone)`) so a piece that
+  grows keeps its name, and no `.txt` or `.srt` is planned at all. A piece still settles the same
+  way — another piece follows it, or it has been quiet for 15 min.
+- The days to copy no longer come from the transcripts alone (with transcription off there are
+  none): the plan reads the recording's own days and the place log's days too.

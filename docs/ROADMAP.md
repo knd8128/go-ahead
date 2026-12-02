@@ -5,9 +5,9 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-02)
 
-1. The users on 0.5.0: whether the hours of the day, the calendar, the split export and the
-   phone's microphone are what they asked for, and Parakeet's speed and battery on their phones.
-   (A real day already ran on a user's phone, 2026-11-30.)
+1. The users on 0.6.0: whether the place file now fills on a real phone (the one thing 0.5.0 got
+   wrong), whether the app survives their phones' sleeping of it, and Parakeet's speed and battery
+   on their phones. (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.
 3. Google Drive automatic copy: released in 0.4.0 (2026-12-01); next, see it run on a user's phone with their own account.
 4. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
@@ -54,34 +54,56 @@ in common messaging and storage apps.
 **Acceptance:** the users use it for a week and the worklog records what they reported.
 - Named hours of the day as a filter, calendar, storage and purge by date, dark mode, recording
   with the phone's microphone ✅ (2026-12-02, 0.5.0, emulator)
+- The place file as its own `hora,lat,lon` stream in Drive, transcription as a switch, the Drive
+  folder the user names, the ongoing notification with battery and backup, «Detener y cerrar»
+  ✅ (2026-12-02, 0.6.0, emulator)
 
 ## Decision register
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
-### 2026-12-02 — Third round of user feedback (on 0.5.0), not started
+### 2026-12-02 — Third round of user feedback (0.5.0 → 0.6.0)
 
-A user wrote at 11:40 after a morning on 0.5.0 (paraphrased; public repo). Nothing is built yet;
-each item is recorded as asked, to be turned into the product's own patterns before it is built.
+A user wrote at 11:40 after a morning on 0.5.0 (paraphrased; public repo); 0.6.0 answers all five
+the same day. Each was taken as a requirement and built with the product's own patterns.
 
-- **Reported**: «Save where it was recorded» is not producing the place file on his phone, while
-  the Drive copy and the shape of what is uploaded are what he wanted. First suspicion to check:
-  the location permission is never granted or the fix times out, so the file is written empty or
-  skipped silently; whatever the cause, a switch that is on and produces nothing is a defect, and
-  the screen has to say when a place is missing. Status: proposed (bug, next).
-- **Asked**: the place file as its own stream, a line per new audio file, in the shape
-  `hora,lat,lon` (`08:25,20.5888,-100.3899`), landing beside the audio in the Drive copy and not
-  only in an export. Status: proposed.
-- **Asked**: a way to turn transcription off entirely, so the app is a bridge that moves audio
-  (and the place file) and nothing else; he only wants transcription when he has no internet, and
-  does not want the phone spending itself on it otherwise. The place file must survive that
-  switch. Status: proposed.
-- **Asked**: choose the destination folder of the Drive copy instead of «Go Ahead» (he himself
-  said to drop it if it is complex). Status: proposed.
+- **Reported**: «Save where it was recorded» produced no place file on his phone, while the Drive
+  copy and the shape of what is uploaded are what he wanted. **Done**: two causes, both fixed.
+  The file only ever existed in a manual share-sheet export, never in the Drive copy he actually
+  reads — now the day's places go to the day's folder in Drive. And a switch that is on now has to
+  prove it: Settings says when the last fix was saved and how many there are, or why there is none
+  (permission, the phone's location off, no fix); turning it on takes a fix at once and «Save one
+  now» takes one on demand; a try that gives nothing is retried in a minute instead of ten; and a
+  fix the phone already has (under 15 min old) counts as the place rather than writing nothing.
+  Status: done.
+- **Asked**: the place file as its own stream, a line per new audio file, `hora,lat,lon`
+  (`08:25,20.5888,-100.3899`), beside the audio in Drive and not only in an export. **Done**:
+  `PlaceLog.csv` per day, uploaded as `ubicaciones.csv` in the day's folder, and the same file for
+  the exported piece (`csvBetween`, `<base>_lugares.csv`). A fix is taken when a conversation
+  starts, which is when a new audio file begins, so one line per audio file is what it writes;
+  fixes are not taken per 30 s chunk, which would be a track rather than a place. Status: done.
+- **Asked**: a way to turn transcription off entirely, so the app is a bridge for the audio (and
+  the place file) and nothing else; he only wants text when he has no internet. **Done**:
+  «Transcribir en este celular» in Settings, on by default. Off, both jobs are cancelled, no model
+  is loaded, «Transcribir ahora» is gone, and the copy no longer makes audio wait for a transcript
+  it will never get: the day's pieces go up as audio named by the moment they started, with no
+  `.txt` or `.srt`. The place file survives the switch, the audio is not lost, and turning it back
+  on transcribes what piled up (the cursor never moved). Status: done.
+- **Asked**: choose the destination folder of the Drive copy instead of «Go Ahead» (he said to drop
+  it if complex). **Done**: a name in Settings. The ledger keys its folders by that name, so what
+  is already in Drive stays where it is and what follows goes to the new folder; a ledger written
+  before the name existed is adopted, so an upgrade does not make a second folder. Status: done.
 - **Asked**: a foreground service with a permanent notification, so the app keeps recording when
   its window is closed or «close all» is used, and the notification shows that it is running, the
-  pendant's battery and the last sync already backed up. Status: proposed.
+  pendant's battery and the last sync already backed up. **Done**: the recording was already a
+  foreground service; its notification now reads «Grabando · 72 % · respaldado 11:48» (the backup
+  line only with the Drive copy on) and carries a «Detener» action, the same as turning the switch
+  off. Settings adds «Detener y cerrar» and, while Android may still sleep the app, a row that
+  opens Android's own battery-exemption screen — nothing is requested silently. Status: done.
+- **Noted**: what no longer holds and what is still unverified. A real phone decides whether the
+  place file now fills, since the emulator's location and the Samsung's sleeping of apps are both
+  unlike the real thing. Status: noted.
 
 ### 2026-12-02 — Second user feedback (0.4.1 → 0.5.0)
 

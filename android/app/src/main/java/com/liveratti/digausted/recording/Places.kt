@@ -12,6 +12,7 @@ import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** One fix: where the phone was at [atMs], and how wide the circle around it is. */
 data class Place(val atMs: Long, val latitude: Double, val longitude: Double, val metres: Float) {
@@ -23,11 +24,13 @@ data class Place(val atMs: Long, val latitude: Double, val longitude: Double, va
 }
 
 /**
- * Where the recording was, kept beside the audio and never sent anywhere (ADR 0001). One line
- * per fix under `<root>/<yyyy-MM-dd>.jsonl`, `{"t":epochMs,"la":lat,"lo":lon,"m":metres}`.
+ * Where the recording was, kept beside the audio and never sent anywhere except by the copy the
+ * user turned on (ADR 0001). One line per fix under `<root>/<yyyy-MM-dd>.jsonl`,
+ * `{"t":epochMs,"la":lat,"lo":lon,"m":metres}`.
  *
  * It is a log of fixes, not of conversations: conversations are read from the segments (ADR
- * 0004), so the export asks for the fix nearest the moment a conversation starts.
+ * 0004), so the export asks for the fix nearest the moment a conversation starts, while the
+ * day's own file ([csv]) is the whole list, which is the shape the user asked for.
  */
 class PlaceLog(private val root: File, private val zone: () -> ZoneId = { ZoneId.systemDefault() }) {
     fun add(place: Place) {
@@ -61,8 +64,51 @@ class PlaceLog(private val root: File, private val zone: () -> ZoneId = { ZoneId
         }.sortedBy { it.atMs }
     }
 
+    /** Every day that has at least one fix. */
+    fun days(): List<String> =
+        (root.listFiles { f -> f.name.endsWith(".jsonl") } ?: emptyArray())
+            .filter { it.length() > 0 }
+            .map { it.name.removeSuffix(".jsonl") }
+            .sorted()
+
     /** True when any day has a fix at all, so the export knows whether to write the file. */
-    fun any(): Boolean = (root.listFiles { f -> f.name.endsWith(".jsonl") } ?: emptyArray()).any { it.length() > 0 }
+    fun any(): Boolean = days().isNotEmpty()
+
+    /**
+     * The day's fixes as the user asked for them: `hora,lat,lon`, one line per fix, so the file
+     * can be handed to an assistant beside the audio without the text. Null when that day has
+     * no fix.
+     */
+    fun csv(day: String): String? = csvOf(places(day))
+
+    /**
+     * The same file for a piece of a day: every fix from [fromMs] to [toMs], widened by
+     * [NEAR_MS] at each end, which is the window the export already treats as «this place».
+     */
+    fun csvBetween(fromMs: Long, toMs: Long): String? {
+        val from = fromMs - NEAR_MS
+        val to = toMs + NEAR_MS
+        val days = (0..1).map { LocalDate.ofInstant(Instant.ofEpochMilli(from), zone()).plusDays(it.toLong()).toString() }
+            .plus(LocalDate.ofInstant(Instant.ofEpochMilli(to), zone()).toString())
+            .distinct()
+        return csvOf(days.flatMap { places(it) }.filter { it.atMs in from..to }.sortedBy { it.atMs })
+    }
+
+    private fun csvOf(places: List<Place>): String? {
+        if (places.isEmpty()) return null
+        val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(zone())
+        return buildString {
+            append(CSV_HEADER).append('\n')
+            places.forEach { p ->
+                append(clock.format(Instant.ofEpochMilli(p.atMs)))
+                append(String.format(java.util.Locale.US, ",%.6f,%.6f", p.latitude, p.longitude))
+                append('\n')
+            }
+        }
+    }
+
+    /** The newest fix of any day, for the line Settings shows. */
+    fun lastFixMs(): Long = days().lastOrNull()?.let { places(it).lastOrNull()?.atMs } ?: 0L
 
     /**
      * The fix nearest [atMs], from that day or the one before, as long as it is no further than
@@ -81,8 +127,10 @@ class PlaceLog(private val root: File, private val zone: () -> ZoneId = { ZoneId
 
     private fun dayOf(epochMs: Long): String = LocalDate.ofInstant(Instant.ofEpochMilli(epochMs), zone()).toString()
 
-    private companion object {
-        const val TAG = "digausted.places"
+    companion object {
+        /** The header the user asked for, literal: the file is read by his assistant, not by us. */
+        const val CSV_HEADER = "hora,lat,lon"
+        private const val TAG = "digausted.places"
         const val NEAR_MS = 10 * 60_000L
     }
 }
@@ -90,11 +138,15 @@ class PlaceLog(private val root: File, private val zone: () -> ZoneId = { ZoneId
 /**
  * Asks the phone where it is while it records, when the user turned that on (off by default,
  * 2026-12-02). A fix is taken when audio starts again after a silence long enough to end a
- * conversation, and at most every [EVERY_MS] otherwise, so a day of recording costs a handful
- * of fixes rather than a continuous track.
+ * conversation — which is when a new audio file begins — and at most every [EVERY_MS] otherwise,
+ * so a day of recording costs a handful of fixes rather than a continuous track.
  *
  * ⚠️ Nothing here reaches the network: [LocationManager] answers from the phone itself, and the
  * fixes live next to the audio (ADR 0001).
+ *
+ * ⚠️ A switch that is on and writes nothing is a defect, not a quiet state (2026-12-02): every
+ * try is remembered ([status]) so the screen can say when the last fix was and why there is
+ * none, and a try that fails is retried in [RETRY_MS] instead of waiting out [EVERY_MS].
  */
 class Places private constructor(context: Context) {
     private val app = context.applicationContext
@@ -122,38 +174,148 @@ class Places private constructor(context: Context) {
         if (resumed || now - lastSampleMs >= EVERY_MS) sample(now)
     }
 
-    /** One fix, asked of the phone and written when it answers. Never blocks the caller. */
-    fun sample(now: Long = System.currentTimeMillis()) {
-        if (!enabled() || asking || !granted(app)) return
-        val manager = app.getSystemService(LocationManager::class.java) ?: return
-        val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .firstOrNull { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) } ?: return
+    /**
+     * One fix, asked of the phone and written when it answers. Never blocks the caller. [force]
+     * is the user asking from Settings: it ignores how recently one was taken.
+     */
+    fun sample(now: Long = System.currentTimeMillis(), force: Boolean = false, then: ((Reason) -> Unit)? = null) {
+        if (!force && (asking || !enabled())) return
+        if (!granted(app)) {
+            remember(Reason.NO_PERMISSION, now)
+            then?.invoke(Reason.NO_PERMISSION)
+            return
+        }
+        val manager = app.getSystemService(LocationManager::class.java)
+        val provider = manager?.let {
+            listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .firstOrNull { p -> runCatching { it.isProviderEnabled(p) }.getOrDefault(false) }
+        }
+        if (manager == null || provider == null) {
+            remember(Reason.LOCATION_OFF, now)
+            retrySoon(now)
+            then?.invoke(Reason.LOCATION_OFF)
+            return
+        }
         lastSampleMs = now
         asking = true
+        remember(null, now)
         try {
-            manager.getCurrentLocation(provider, CancellationSignal(), app.mainExecutor) { location: Location? ->
-                asking = false
-                if (location != null) log.add(Place(location.time.takeIf { it > 0 } ?: now, location.latitude, location.longitude, location.accuracy))
+            // ⚠️ A provider can simply never answer (it does on an emulator, and indoors on a
+            // phone). Without a deadline of our own the switch stays on and writes nothing,
+            // which is the defect this file exists to avoid: the signal is cancelled after
+            // [WAIT_MS] and what the phone already knows is used instead.
+            val signal = CancellationSignal()
+            val done = java.util.concurrent.atomic.AtomicBoolean(false)
+            manager.getCurrentLocation(provider, signal, app.mainExecutor) { location: Location? ->
+                if (done.compareAndSet(false, true)) settle(location, manager, now, then)
             }
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (done.compareAndSet(false, true)) {
+                    runCatching { signal.cancel() }
+                    settle(null, manager, now, then)
+                }
+            }, WAIT_MS)
         } catch (e: SecurityException) {
             asking = false
+            remember(Reason.NO_PERMISSION, now)
+            then?.invoke(Reason.NO_PERMISSION)
             Log.w(TAG, "no permission to ask where the phone is", e)
         } catch (e: Exception) {
             asking = false
+            remember(Reason.NO_FIX, now)
+            retrySoon(now)
+            then?.invoke(Reason.NO_FIX)
             Log.w(TAG, "the phone did not say where it is", e)
         }
+    }
+
+    /**
+     * The answer, whatever it was: a fresh fix, or what the phone already knew, or the reason
+     * there is neither. A phone indoors can answer nothing at all, and a known place beats an
+     * empty file.
+     */
+    private fun settle(location: Location?, manager: LocationManager, now: Long, then: ((Reason) -> Unit)?) {
+        asking = false
+        val fix = location ?: lastKnown(manager)
+        if (fix != null) {
+            log.add(Place(fix.time.takeIf { it > 0 } ?: now, fix.latitude, fix.longitude, fix.accuracy))
+            remember(Reason.OK, now)
+            then?.invoke(Reason.OK)
+        } else {
+            remember(Reason.NO_FIX, now)
+            retrySoon(now)
+            then?.invoke(Reason.NO_FIX)
+        }
+    }
+
+    private fun lastKnown(manager: LocationManager): Location? = try {
+        listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+            .filter { System.currentTimeMillis() - it.time <= LAST_KNOWN_MS }
+            .maxByOrNull { it.time }
+    } catch (e: SecurityException) {
+        null
+    }
+
+    /** A try that gave nothing is tried again soon, rather than once every [EVERY_MS]. */
+    private fun retrySoon(now: Long) {
+        lastSampleMs = now - (EVERY_MS - RETRY_MS)
+    }
+
+    private fun remember(reason: Reason?, now: Long) {
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
+            putLong(KEY_LAST_TRY, now)
+            if (reason != null) putString(KEY_REASON, reason.name)
+        }.apply()
+    }
+
+    /** Why the last try wrote a fix or did not. */
+    enum class Reason { OK, NO_PERMISSION, LOCATION_OFF, NO_FIX }
+
+    /** What Settings shows about this switch, so «on» is never silent. */
+    data class Status(
+        val on: Boolean,
+        val granted: Boolean,
+        val lastFixMs: Long,
+        val fixes: Int,
+        val lastTryMs: Long,
+        val reason: Reason?,
+    )
+
+    fun status(): Status {
+        val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val days = log.days()
+        return Status(
+            on = p.getBoolean(KEY, false),
+            granted = granted(app),
+            lastFixMs = log.lastFixMs(),
+            fixes = days.sumOf { log.places(it).size },
+            lastTryMs = p.getLong(KEY_LAST_TRY, 0),
+            reason = p.getString(KEY_REASON, null)?.let { name -> runCatching { Reason.valueOf(name) }.getOrNull() },
+        )
     }
 
     companion object {
         private const val TAG = "digausted.places"
         private const val PREFS = "places"
         private const val KEY = "on"
+        private const val KEY_LAST_TRY = "last_try"
+        private const val KEY_REASON = "last_reason"
 
         /** A fix at most this often while audio keeps coming. */
         const val EVERY_MS = 10 * 60_000L
 
         /** Audio that starts this long after the last ended is a new conversation: worth a fix. */
         const val RESUME_MS = 3 * 60_000L
+
+        /** After a try that gave nothing, the next chunk of audio may try again this soon. */
+        const val RETRY_MS = 60_000L
+
+        /** What the phone already knew counts as the place while it is this fresh. */
+        const val LAST_KNOWN_MS = 15 * 60_000L
+
+        /** How long a fix is waited for before what the phone already knows is used. */
+        const val WAIT_MS = 20_000L
 
         val PERMISSIONS = listOf(
             android.Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -162,6 +324,10 @@ class Places private constructor(context: Context) {
 
         fun enabled(context: Context): Boolean =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false) && granted(context)
+
+        /** The switch as the user left it, even if the permission was taken away afterwards. */
+        fun asked(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
 
         fun setEnabled(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()

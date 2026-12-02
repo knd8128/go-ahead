@@ -33,7 +33,12 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 
 - 🚧 Phase 0, choosing the recognizer: `eval/` + `docs/research/01-on-device-stt-android.md`. Parakeet TDT v3 int8 (ADR 0002): 20.9 % WER, 1 h ≈ 3.5 min and ≈ 48 mAh on a Pixel 11 Pro. whisper.cpp is too slow on a phone; ML Kit advanced 25.2 %, fallback only; ML Kit basic unmeasured.
 - 🚧 Phase 2, transcription and export: `android/.../transcription/`, ADR 0004 (+ follow-ups). Runs on a user's phone (0.2.0); 0.3.0 adds untranscribed audio, joined multi/day export and off-charger transcription. Drive copy (`drive/`, ADR 0001 follow-ups) and the audio player released in 0.4.0 (2026-12-01); 0.4.1 swaps A's teal for an aubergine accent `#5B2B66`.
-- 🚧 Phase 3, what the users asked for: 0.5.0 (2026-12-02) answers the second round of feedback — named hours of the day as a filter, a calendar, exports cut under 50 MB / 9 h, what is kept on the phone and deleting it by date, the phone's own microphone, transcription off the charger unless battery saver or < 10 %, a places file beside the export, and dark mode. Follow-ups on ADRs 0001, 0003 and 0004; no new ADR.
+- 🚧 Phase 3, what the users asked for: 0.6.0 (2026-12-02) answers the third round — the place
+  file as its own `hora,lat,lon` stream that also reaches Drive (it was only ever in an export,
+  which is the bug a user reported), transcription as a switch so the app can be a bridge for the
+  audio alone, the Drive folder the user names, and the ongoing notification with the pendant's
+  battery and the last backup plus «Detener». Follow-ups on ADRs 0001 and 0004.
+- 🚧 Phase 3, the second round: 0.5.0 (2026-12-02) answers the second round of feedback — named hours of the day as a filter, a calendar, exports cut under 50 MB / 9 h, what is kept on the phone and deleting it by date, the phone's own microphone, transcription off the charger unless battery saver or < 10 %, a places file beside the export, and dark mode. Follow-ups on ADRs 0001, 0003 and 0004; no new ADR.
 - 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`, accent `#5B2B66` since 0.4.1); never run with a real pendant.
 
 ## Build and run

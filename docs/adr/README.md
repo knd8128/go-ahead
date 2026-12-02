@@ -13,3 +13,8 @@ superseded by a new ADR, and the status notes it here.
 Follow-ups of 2026-12-02 (0.5.0, the second round of user feedback): ADR 0001 covers the phone's
 own microphone and the place a conversation started, ADR 0003 the deletion the user asks for by
 date, ADR 0004 the export cut into parts.
+
+Follow-ups of 2026-12-02 (0.6.0, the third round): ADR 0001 covers the app as a bridge with
+transcription off, the place file as its own `hora,lat,lon` stream in Drive, the Drive folder the
+user names and the recording that outlives the window; ADR 0004 covers transcription as a setting
+and the audio that will have no text.

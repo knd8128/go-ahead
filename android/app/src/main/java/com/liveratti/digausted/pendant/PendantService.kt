@@ -28,15 +28,22 @@ class PendantService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val host = PendantHost.of(this)
+        if (intent?.action == ACTION_STOP) {
+            // «Detener» in the notification: the same thing as turning the switch off, so the
+            // recording does not come back by itself (not at boot either).
+            stop(this)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!host.settings.shouldRun()) {
             host.refresh()
             stopSelf()
             return START_NOT_STICKY
         }
         channels(this)
-        startForeground(ONGOING_ID, notification(describe(this, host.status)), types(this))
+        startForeground(ONGOING_ID, notification(ongoingText(this, host.status)), types(this))
         host.onServiceStatus = { s ->
-            val text = describe(this, s)
+            val text = ongoingText(this, s)
             if (text != lastText) {
                 lastText = text
                 getSystemService(NotificationManager::class.java).notify(ONGOING_ID, notification(text))
@@ -55,8 +62,13 @@ class PendantService : Service() {
         .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
         .setContentTitle(getString(R.string.app_name))
         .setContentText(text)
+        .setStyle(Notification.BigTextStyle().bigText(text))
         .setOngoing(true)
+        .setOnlyAlertOnce(true)
         .setContentIntent(openApp(this))
+        .addAction(
+            Notification.Action.Builder(null, getString(R.string.notification_stop), stopIntent(this)).build(),
+        )
         .build()
 
     companion object {
@@ -89,12 +101,44 @@ class PendantService : Service() {
             }
         }
 
-        /** The link in one line, for the screen and the ongoing notification. */
+        /** The link in one line, for the screen. */
         fun describe(context: Context, s: PendantBridge.Status): String {
             if (s.mutedUntil != null) return context.getString(R.string.status_muted)
             val link = context.getString(statusText(s))
             return s.battery?.let { context.getString(R.string.status_with_battery, link, it) } ?: link
         }
+
+        /**
+         * The notification says three things the user asked to see without opening the app
+         * (2026-12-02): that it is running, the pendant's battery, and what is already backed
+         * up — the last copy to Drive, or nothing when that copy is off.
+         */
+        fun ongoingText(context: Context, s: PendantBridge.Status): String {
+            val line = describe(context, s)
+            val drive = com.liveratti.digausted.drive.DriveCopy.state(context)
+            if (!drive.on) return line
+            if (drive.lastCopyMs <= 0) return context.getString(R.string.status_backup_waiting, line)
+            val at = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+                .withZone(java.time.ZoneId.systemDefault())
+                .format(java.time.Instant.ofEpochMilli(drive.lastCopyMs))
+            return context.getString(R.string.status_backed_up, line, at)
+        }
+
+        /** Stops the recording for good: the switch goes off, the microphone with it. */
+        fun stop(context: Context) {
+            val host = PendantHost.of(context)
+            host.settings.enabled = false
+            com.liveratti.digausted.recording.MicService.stop(context)
+            host.refresh()
+            context.stopService(Intent(context, PendantService::class.java))
+        }
+
+        const val ACTION_STOP = "com.liveratti.digausted.STOP"
+
+        private fun stopIntent(context: Context): PendingIntent = PendingIntent.getService(
+            context, 1, Intent(context, PendantService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
 
         fun statusText(s: PendantBridge.Status): Int = when (s.link) {
             PendantBridge.Link.IDLE -> R.string.status_off

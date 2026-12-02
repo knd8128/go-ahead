@@ -100,7 +100,7 @@
     <!-- Copia a Google Drive -->
     <string name="drive_section">Google Drive</string>
     <string name="drive_copy">Copiar a Google Drive</string>
-    <string name="drive_copy_note">Copia el audio y el texto de cada conversación a la carpeta «Go Ahead» de tu Drive, una carpeta por día.</string>
+    <string name="drive_copy_note">Copia cada conversación a una carpeta de tu Drive, una carpeta por día: el audio, el texto y dónde se grabó. Tú eliges el nombre de la carpeta.</string>
     <string name="drive_account">Cuenta: %1$s</string>
     <string name="drive_copying">Copiando…</string>
     <string name="drive_last_copy">Última copia: %1$s, %2$s · %3$d archivos en Drive</string>
@@ -178,10 +178,38 @@
     <!-- Dónde se grabó (0.5.0) -->
     <string name="places_section">Dónde se grabó</string>
     <string name="places_copy">Guardar dónde se grabó</string>
-    <string name="places_note">Al exportar se agrega un archivo más con las coordenadas y una liga de Google Maps de cada conversación. Se queda en el celular hasta que lo exportes.</string>
+    <string name="places_note">Se guarda un punto cuando inicia una conversación. Al exportar se agregan las coordenadas y una liga de Google Maps de cada conversación, y otro archivo con hora,lat,lon. Si copias a Drive, ese archivo también va a la carpeta del día.</string>
     <string name="places_denied">Sin permiso de ubicación no se puede guardar el lugar.</string>
     <string name="places_file_title">Dónde se grabó</string>
     <string name="places_unknown">%1$s  sin ubicación</string>
     <string name="export_places">Exportar lugares</string>
     <string name="places_file_suffix">_lugares</string>
+
+    <!-- Dónde se grabó: el interruptor debe decir qué está pasando (2 dic 2026). -->
+    <string name="places_last">Último lugar guardado: %1$s, %2$s \u00B7 %3$d en total</string>
+    <string name="places_none_yet">Todavía no se guarda ninguno. Se guarda uno cuando inicia una conversación.</string>
+    <string name="places_location_off">La ubicación del celular está apagada, así que no se puede guardar el lugar.</string>
+    <string name="places_no_fix">El celular no pudo decir dónde está. Lo intenta otra vez en la siguiente conversación.</string>
+    <string name="places_test">Guardar uno ahora</string>
+    <string name="places_csv_name">ubicaciones.csv</string>
+
+    <!-- Transcribir aquí, o la app solo como puente del audio (2 dic 2026). -->
+    <string name="transcribe_here">Transcribir en este celular</string>
+    <string name="transcribe_here_note">El audio se vuelve texto aquí mismo, sin que nada salga del celular.</string>
+    <string name="transcribe_here_off_note">Solo se guarda y se copia el audio y dónde se grabó. No se genera texto y no se pierde nada del audio.</string>
+    <string name="waiting_audio_only">%1$s de audio guardado</string>
+
+    <!-- La carpeta en el Drive del usuario. -->
+    <string name="drive_folder">Carpeta en tu Drive</string>
+    <string name="drive_folder_note">Lo que ya se copió se queda donde está; lo nuevo va a esta carpeta.</string>
+    <string name="drive_folder_save">Guardar carpeta</string>
+
+    <!-- La grabación como servicio que sigue aunque se cierre la ventana (2 dic 2026). -->
+    <string name="service_note">La grabación corre como servicio, con su aviso visible, y sigue aunque cierres la app. El aviso muestra la pila del collar y lo que ya está respaldado.</string>
+    <string name="service_asleep">Android puede dormir la app y detener la grabación.</string>
+    <string name="service_allow">Dejar que siga activa</string>
+    <string name="service_stop">Detener y cerrar</string>
+    <string name="notification_stop">Detener</string>
+    <string name="status_backed_up">%1$s \u00B7 respaldado %2$s</string>
+    <string name="status_backup_waiting">%1$s \u00B7 sin respaldar todavía</string>
 </resources>

@@ -204,6 +204,13 @@ class MainActivity : ComponentActivity() {
 
     private val savePlaces = mutableStateOf(false)
     private val placesMessage = mutableStateOf<String?>(null)
+    private val placesStatus = mutableStateOf<Places.Status?>(null)
+
+    /** Whether this phone transcribes at all, or only keeps and copies the audio (2026-12-02). */
+    private val transcribeHere = mutableStateOf(true)
+
+    /** Whether Android lets the recording run without putting the app to sleep. */
+    private val keepAwake = mutableStateOf(true)
 
     private val onDisk = mutableStateOf(Purge.OnDisk(null, null, 0, 0))
     private val confirmingPurge = mutableStateOf<Purge.Taken?>(null)
@@ -261,9 +268,10 @@ class MainActivity : ComponentActivity() {
         transcription = TranscriptionHost.of(this)
         ChargingJob.schedule(this)
         anyTime.value = ChargingJob.anyTime(this)
+        transcribeHere.value = ChargingJob.transcribeHere(this)
         theme.value = Appearance.choice(this)
         windows.value = TimeWindows.windows(this)
-        savePlaces.value = Places.enabled(this)
+        readPlaces()
         read()
         setContent {
             val dark = isDark(theme.value)
@@ -296,7 +304,8 @@ class MainActivity : ComponentActivity() {
         mic.value = Mic.state
         // A process killed mid-recording would have left the pendant paused: put it back.
         if (!Mic.state.recording) Mic.restorePendant(this)
-        savePlaces.value = Places.enabled(this)
+        transcribeHere.value = ChargingJob.transcribeHere(this)
+        readPlaces()
         read()
         readTranscripts()
         readDisk()
@@ -427,6 +436,13 @@ class MainActivity : ComponentActivity() {
             placesText(items, zone)?.let { text ->
                 files += File(dir, base + getString(R.string.places_file_suffix) + ".txt").apply { writeText(text) }
             }
+            // The same places as their own `hora,lat,lon` file, which is what an assistant reads
+            // beside the audio without the text (asked for on 2026-12-02).
+            if (Places.enabled(this)) {
+                Places.of(this).log.csvBetween(items.minOf { it.startMs }, items.maxOf { it.endMs })?.let { csv ->
+                    files += File(dir, base + getString(R.string.places_file_suffix) + ".csv").apply { writeText(csv) }
+                }
+            }
             val type = when {
                 files.size > 1 && files.any { it.name.endsWith(".ogg") } && files.any { it.name.endsWith(".txt") } -> "*/*"
                 audio -> "audio/ogg"
@@ -553,7 +569,7 @@ class MainActivity : ComponentActivity() {
         placesMessage.value = null
         if (!on) {
             Places.setEnabled(this, false)
-            savePlaces.value = false
+            readPlaces()
             PendantService.sync(this)
             return
         }
@@ -562,8 +578,64 @@ class MainActivity : ComponentActivity() {
             return
         }
         Places.setEnabled(this, true)
-        savePlaces.value = true
+        readPlaces()
         PendantService.sync(this)
+        // One fix now, so the switch has something to show instead of waiting for the next
+        // conversation to start.
+        testPlace()
+    }
+
+    /** The switch as the user left it, and what it has produced, which the screen owes him. */
+    private fun readPlaces() {
+        savePlaces.value = Places.asked(this)
+        placesStatus.value = Places.of(this).status()
+        keepAwake.value = ignoringBattery()
+    }
+
+    /** «Probar ahora»: one fix, and the reason in plain words when there is none. */
+    private fun testPlace() {
+        placesMessage.value = null
+        Places.of(this).sample(force = true) { reason ->
+            main.post {
+                placesMessage.value = when (reason) {
+                    Places.Reason.OK -> null
+                    Places.Reason.NO_PERMISSION -> getString(R.string.places_denied)
+                    Places.Reason.LOCATION_OFF -> getString(R.string.places_location_off)
+                    Places.Reason.NO_FIX -> getString(R.string.places_no_fix)
+                }
+                readPlaces()
+            }
+        }
+    }
+
+    // -- transcription on this phone, and keeping the recording alive -----------------------
+
+    private fun flipTranscribeHere(on: Boolean) {
+        ChargingJob.setTranscribeHere(this, on)
+        transcribeHere.value = on
+        if (!on) transcription.cancel()
+        readTranscripts()
+    }
+
+    private fun ignoringBattery(): Boolean =
+        getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) ?: true
+
+    /** Android's own screen: without this, some phones put the recording to sleep. */
+    private fun askKeepAwake() {
+        val ask = Intent(
+            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            android.net.Uri.parse("package:$packageName"),
+        )
+        if (runCatching { startActivity(ask) }.isFailure) {
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        }
+    }
+
+    /** «Detener y cerrar»: the recording stops for good and the window goes away. */
+    private fun stopAndClose() {
+        PendantService.stop(this)
+        enabled.value = false
+        finishAndRemoveTask()
     }
 
     // -- what is on the phone, and letting go of it ------------------------------------------
@@ -976,6 +1048,16 @@ class MainActivity : ComponentActivity() {
         val t = tStatus.value
         val waiting = pending.value.values.sum()
         val running = t.phase != TranscriptionHost.Phase.IDLE
+        if (!transcribeHere.value) {
+            // Transcription is off: the audio is kept and copied, and the amount still says so.
+            if (waiting > 0) {
+                Card {
+                    Text(stringResource(R.string.waiting_audio_only, duration(waiting)), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+                    Text(stringResource(R.string.transcribe_here_off_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                }
+            }
+            return
+        }
         if (!running && waiting == 0L && !t.failed) return
         Card {
             when {
@@ -1247,6 +1329,19 @@ class MainActivity : ComponentActivity() {
             SwitchRow(stringResource(R.string.use_pendant), enabled.value) { flip(it) }
             Text(stringResource(R.string.omi_app_warning), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
             message.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
+            HorizontalDivider(color = Palette.Track)
+            Text(stringResource(R.string.service_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            if (!keepAwake.value) {
+                Text(stringResource(R.string.service_asleep), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
+                TextButton(onClick = { askKeepAwake() }, contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(R.string.service_allow), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                }
+            }
+            if (enabled.value) {
+                TextButton(onClick = { stopAndClose() }, contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(R.string.service_stop), style = MaterialTheme.typography.labelLarge, color = Palette.Error)
+                }
+            }
         }
 
         SectionLabel(stringResource(R.string.mute_section))
@@ -1273,11 +1368,20 @@ class MainActivity : ComponentActivity() {
 
         SectionLabel(stringResource(R.string.transcription_section))
         Card {
-            SwitchRow(stringResource(R.string.transcribe_any_time), anyTime.value) {
-                ChargingJob.setAnyTime(this@MainActivity, it)
-                anyTime.value = it
+            SwitchRow(stringResource(R.string.transcribe_here), transcribeHere.value) { flipTranscribeHere(it) }
+            Text(
+                stringResource(if (transcribeHere.value) R.string.transcribe_here_note else R.string.transcribe_here_off_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.Meta,
+            )
+            if (transcribeHere.value) {
+                HorizontalDivider(color = Palette.Track)
+                SwitchRow(stringResource(R.string.transcribe_any_time), anyTime.value) {
+                    ChargingJob.setAnyTime(this@MainActivity, it)
+                    anyTime.value = it
+                }
+                Text(stringResource(R.string.transcribe_any_time_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
             }
-            Text(stringResource(R.string.transcribe_any_time_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
         }
 
         SectionLabel(stringResource(R.string.windows_section))
@@ -1292,6 +1396,29 @@ class MainActivity : ComponentActivity() {
         Card {
             SwitchRow(stringResource(R.string.places_copy), savePlaces.value) { flipPlaces(it) }
             Text(stringResource(R.string.places_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            if (savePlaces.value) {
+                val st = placesStatus.value
+                val saved = (st?.lastFixMs ?: 0L) > 0L
+                val line = when {
+                    st == null -> null
+                    !st.granted -> stringResource(R.string.places_denied)
+                    saved -> stringResource(
+                        R.string.places_last,
+                        dayLabel(java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(st.lastFixMs), ZoneId.systemDefault()).toString()),
+                        clock(st.lastFixMs),
+                        st.fixes,
+                    )
+                    st.reason == Places.Reason.LOCATION_OFF -> stringResource(R.string.places_location_off)
+                    st.reason == Places.Reason.NO_FIX -> stringResource(R.string.places_no_fix)
+                    else -> stringResource(R.string.places_none_yet)
+                }
+                line?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = if (saved) Palette.Meta else Palette.Error)
+                }
+                TextButton(onClick = { testPlace() }, contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(R.string.places_test), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                }
+            }
             placesMessage.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
         }
 
@@ -1359,6 +1486,33 @@ class MainActivity : ComponentActivity() {
                     else -> stringResource(if (d.wifiOnly) R.string.drive_waiting_wifi else R.string.drive_waiting)
                 }
                 Text(line, style = MaterialTheme.typography.bodySmall, color = if (d.needsSignIn || d.failed) Palette.Error else Palette.Meta)
+                HorizontalDivider(color = Palette.Track)
+                var folder by remember(d.folder) { mutableStateOf(d.folder) }
+                OutlinedTextField(
+                    value = folder,
+                    onValueChange = { folder = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.drive_folder), style = MaterialTheme.typography.bodyMedium) },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Palette.Card,
+                        unfocusedContainerColor = Palette.Card,
+                        unfocusedBorderColor = Palette.Track,
+                        focusedBorderColor = Palette.AccentLine,
+                    ),
+                )
+                Text(stringResource(R.string.drive_folder_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                if (DriveCopy.folderName(folder) != d.folder) {
+                    TextButton(
+                        onClick = { DriveCopy.setFolder(this@MainActivity, folder) },
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text(stringResource(R.string.drive_folder_save), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                    }
+                }
                 HorizontalDivider(color = Palette.Track)
                 SwitchRow(stringResource(R.string.drive_wifi_only), d.wifiOnly) { DriveCopy.setWifiOnly(this@MainActivity, it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

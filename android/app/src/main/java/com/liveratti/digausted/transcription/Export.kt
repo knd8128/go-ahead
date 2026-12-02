@@ -216,8 +216,14 @@ object Export {
     }
 
     /** A file name without a colon, which some apps refuse: `2026-11-30_1805`. */
-    fun baseName(c: Conversation, zone: ZoneId): String =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm").withZone(zone).format(Instant.ofEpochMilli(c.startMs))
+    fun baseName(c: Conversation, zone: ZoneId): String = baseName(c.startMs, zone)
+
+    /**
+     * The same name for audio that has no text yet (the user turned transcription off,
+     * 2026-12-02): the moment it started, so a group that grows keeps the name it had.
+     */
+    fun baseName(startMs: Long, zone: ZoneId): String =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm").withZone(zone).format(Instant.ofEpochMilli(startMs))
 
     /** A selection's name: `2026-11-30_1805-2257`, or `2026-11-29_2300_2026-11-30_0115` across days. */
     fun baseName(startMs: Long, endMs: Long, zone: ZoneId): String {

@@ -32,6 +32,11 @@ class TranscribeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!ChargingJob.transcribeHere(this)) {
+            // The user left the app as a bridge for the audio only (2026-12-02).
+            stopSelf()
+            return START_NOT_STICKY
+        }
         channel(this)
         val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         val host = TranscriptionHost.of(this)
@@ -130,6 +135,23 @@ class ChargingJob : JobService() {
         private const val ANY_TIME_PERIOD_MS = 15 * 60_000L
         private const val PREFS = "transcription"
         private const val KEY_ANY_TIME = "any_time"
+        private const val KEY_HERE = "here"
+
+        /**
+         * Whether this phone transcribes at all. On by default; off (asked for on 2026-12-02)
+         * leaves the app a bridge that keeps the audio and the places and copies them where the
+         * user asked, so the phone spends nothing on text it does not want. ⚠️ Nothing is lost:
+         * the audio stays, and turning it back on transcribes what piled up.
+         */
+        fun transcribeHere(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HERE, true)
+
+        fun setTranscribeHere(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HERE, on).apply()
+            schedule(context)
+            // Off, the copy has audio to send that was waiting for text; on, it has text coming.
+            com.liveratti.digausted.drive.DriveJob.soon(context)
+        }
 
         /**
          * Whether transcription also runs off the charger. On by default: Parakeet costs about
@@ -148,6 +170,7 @@ class ChargingJob : JobService() {
          * battery saver or under [FLOOR_PERCENT].
          */
         fun mayRun(context: Context): Boolean {
+            if (!transcribeHere(context)) return false
             val battery = context.getSystemService(BatteryManager::class.java)
             if (battery?.isCharging == true) return true
             val power = context.getSystemService(PowerManager::class.java)
@@ -159,6 +182,11 @@ class ChargingJob : JobService() {
         /** Idempotent: leaves an already scheduled job alone so its period is not reset. */
         fun schedule(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
+            if (!transcribeHere(context)) {
+                scheduler.cancel(ID)
+                scheduler.cancel(ANY_TIME_ID)
+                return
+            }
             if (scheduler.getPendingJob(ID) == null) {
                 scheduler.schedule(
                     JobInfo.Builder(ID, ComponentName(context, ChargingJob::class.java))

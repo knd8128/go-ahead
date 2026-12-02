@@ -13,6 +13,8 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Tasks
 import com.liveratti.digausted.pendant.PendantHost
+import com.liveratti.digausted.recording.Places
+import com.liveratti.digausted.transcription.ChargingJob
 import com.liveratti.digausted.transcription.Conversations
 import com.liveratti.digausted.transcription.TranscriptionHost
 import java.io.File
@@ -44,6 +46,8 @@ object DriveCopy {
         val needsSignIn: Boolean = false,
         val failed: Boolean = false,
         val running: Boolean = false,
+        /** The top folder in the user's Drive, «Go Ahead» unless the user renamed it. */
+        val folder: String = DriveSync.ROOT_NAME,
     )
 
     private val listeners = mutableSetOf<(State) -> Unit>()
@@ -63,6 +67,7 @@ object DriveCopy {
             needsSignIn = p.getBoolean("needs_sign_in", false),
             failed = p.getBoolean("failed", false),
             running = running,
+            folder = folderName(p.getString("folder", null)),
         )
     }
 
@@ -88,6 +93,20 @@ object DriveCopy {
         edit(context) { putBoolean("on", false) }
         DriveJob.schedule(context)
     }
+
+    /**
+     * The name of the top folder. Anything a folder name cannot hold is dropped and an empty
+     * name is the default, so the copy always has somewhere to go. What is already in Drive
+     * stays where it is; what comes next goes to the new folder.
+     */
+    fun setFolder(context: Context, name: String) {
+        edit(context) { putString("folder", folderName(name)) }
+        DriveJob.soon(context)
+    }
+
+    fun folderName(name: String?): String =
+        (name ?: "").replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().take(60)
+            .ifEmpty { DriveSync.ROOT_NAME }
 
     fun setWifiOnly(context: Context, on: Boolean) {
         edit(context) { putBoolean("wifi_only", on) }
@@ -121,7 +140,7 @@ object DriveCopy {
             for (attempt in 0..1) {
                 try {
                     val drive = HttpDrive(token, stop = stop)
-                    uploaded += DriveSync(drive, ledger, scratch, stop).run(planned)
+                    uploaded += DriveSync(drive, ledger, scratch, rootName = state(app).folder, stop = stop).run(planned)
                     if (state(app).account == null) drive.account()?.let { a -> edit(app) { putString("account", a) } }
                     break
                 } catch (e: DriveError) {
@@ -149,18 +168,31 @@ object DriveCopy {
         }
     }
 
-    /** Every day's settled conversations, as files. */
+    /**
+     * Every day's settled conversations, as files, plus the day's place file. With transcription
+     * off the audio does not wait for text, so the days come from the recording itself and not
+     * from the transcripts.
+     */
     private fun plan(app: Context): List<Planned> {
         val store = PendantHost.of(app).store
         val transcripts = TranscriptionHost.of(app).transcripts
+        val places = Places.of(app).log
+        val transcribe = ChargingJob.transcribeHere(app)
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
         val ends = synchronized(store) { store.conversationEnds() }
-        return transcripts.days().flatMap { day ->
+        val placesName = app.getString(com.liveratti.digausted.R.string.places_csv_name)
+        val days = (transcripts.days() + synchronized(store) { store.days() } + places.days()).distinct().sorted()
+        return days.flatMap { day ->
             val chunks = synchronized(store) { store.chunks(day) }
             val conversations = Conversations.of(transcripts.segments(day), ends)
             val waiting = Conversations.untranscribed(chunks.map { it.startedAtMs to it.durationMs }, transcripts.cursor(day), ends)
-            DrivePlan.day(day, conversations, waiting, chunks, zone, now)
+            DrivePlan.day(
+                day, conversations, waiting, chunks, zone, now,
+                places = if (Places.enabled(app)) places.csv(day) else null,
+                placesName = placesName,
+                transcribe = transcribe,
+            )
         }
     }
 }

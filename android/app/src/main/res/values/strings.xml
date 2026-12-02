@@ -118,7 +118,7 @@
     <!-- Google Drive copy -->
     <string name="drive_section">Google Drive</string>
     <string name="drive_copy">Copy to Google Drive</string>
-    <string name="drive_copy_note">Copies the audio and text of each conversation to a «Go Ahead» folder in your Drive, one folder per day.</string>
+    <string name="drive_copy_note">Copies each conversation to a folder in your Drive, one folder per day: the audio, the text and where it was recorded. You choose the folder\'s name.</string>
     <string name="drive_account">Account: %1$s</string>
     <string name="drive_copying">Copying…</string>
     <string name="drive_last_copy">Last copy: %1$s, %2$s · %3$d files in Drive</string>
@@ -196,7 +196,7 @@
     <!-- Where it was recorded (0.5.0) -->
     <string name="places_section">Where it was recorded</string>
     <string name="places_copy">Save where it was recorded</string>
-    <string name="places_note">An export then carries one more file with the coordinates and a Google Maps link for each conversation. It stays on the phone until you export it.</string>
+    <string name="places_note">A point is saved when a conversation starts. An export then carries the coordinates and a Google Maps link for each conversation, and a second file with hora,lat,lon. With the Drive copy on, that second file goes to the day\'s folder too.</string>
     <string name="places_denied">Without location permission the place can\'t be saved.</string>
     <string name="places_file_title">Where it was recorded</string>
     <string name="places_unknown">%1$s  no location</string>
@@ -205,4 +205,32 @@
     <string name="places_line" translatable="false">%1$s  %2$s  ±%3$d m  %4$s</string>
     <string name="clock_range" translatable="false">%1$s – %2$s</string>
     <string name="places_file_suffix">_places</string>
+
+    <!-- Where it was recorded: the switch owes a visible answer (2026-12-02). -->
+    <string name="places_last">Last place saved: %1$s, %2$s \u00B7 %3$d in all</string>
+    <string name="places_none_yet">Nothing saved yet. One is saved when a conversation starts.</string>
+    <string name="places_location_off">Location is off on the phone, so no place can be saved.</string>
+    <string name="places_no_fix">The phone could not say where it is. It tries again with the next conversation.</string>
+    <string name="places_test">Save one now</string>
+    <string name="places_csv_name">places.csv</string>
+
+    <!-- Transcription on this phone, or the app as a bridge for the audio only (2026-12-02). -->
+    <string name="transcribe_here">Transcribe on this phone</string>
+    <string name="transcribe_here_note">The audio becomes text here, with nothing leaving the phone.</string>
+    <string name="transcribe_here_off_note">Only the audio and where it was recorded are kept and copied. No text is made, and no audio is lost.</string>
+    <string name="waiting_audio_only">%1$s of audio saved</string>
+
+    <!-- The folder in the user\'s own Drive. -->
+    <string name="drive_folder">Folder in your Drive</string>
+    <string name="drive_folder_note">What is already copied stays where it is; what comes next goes to this folder.</string>
+    <string name="drive_folder_save">Save folder</string>
+
+    <!-- The recording as a service that outlives the window (2026-12-02). -->
+    <string name="service_note">The recording runs as a service with its notice visible, and keeps going when you close the app. The notice shows the pendant\'s battery and what is already backed up.</string>
+    <string name="service_asleep">Android may put this app to sleep and stop the recording.</string>
+    <string name="service_allow">Let it keep running</string>
+    <string name="service_stop">Stop and close</string>
+    <string name="notification_stop">Stop</string>
+    <string name="status_backed_up">%1$s \u00B7 backed up %2$s</string>
+    <string name="status_backup_waiting">%1$s \u00B7 not backed up yet</string>
 </resources>

@@ -37,6 +37,11 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
+    <!-- Asked for on 2026-12-02: the recording has to survive the phone putting the app to
+         sleep. Nothing is requested silently — Settings shows the row only while Android is
+         still allowed to sleep the app, and Android's own screen answers. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
     <application

@@ -79,6 +79,72 @@ class DriveTest {
     }
 
     @Test
+    fun `the day's place file goes up beside the audio, with text or without`() {
+        val chunk = AudioStore.Stored(File("unused.ogg"), t0, 60_000)
+        val csv = "hora,lat,lon\n18:05,20.588800,-100.389900\n"
+        val withText = DrivePlan.day(
+            "2025-11-30", listOf(conv(t0, t0 + 60_000)), emptyList(), listOf(chunk), zone,
+            nowMs = t0 + 60_000 + DrivePlan.SETTLE_MS, places = csv, placesName = "ubicaciones.csv",
+        )
+        assertEquals(
+            listOf("2025-11-30_1805.ogg", "2025-11-30_1805.txt", "2025-11-30_1805.srt", "ubicaciones.csv"),
+            withText.map { it.name },
+        )
+        val bridge = DrivePlan.day(
+            "2025-11-30", emptyList(), listOf(Untranscribed(t0, t0 + 60_000)), listOf(chunk), zone,
+            nowMs = t0 + 60_000 + DrivePlan.SETTLE_MS, places = csv, placesName = "ubicaciones.csv",
+            transcribe = false,
+        )
+        assertEquals(listOf("2025-11-30_1805.ogg", "ubicaciones.csv"), bridge.map { it.name })
+        // The file is replaced when a fix is added, and left alone when it is the same.
+        assertEquals(withText.last().fingerprint, bridge.last().fingerprint)
+    }
+
+    @Test
+    fun `with transcription off the audio does not wait for text, and settles the same way`() {
+        val chunk = AudioStore.Stored(File("unused.ogg"), t0, 60_000)
+        val later = AudioStore.Stored(File("unused2.ogg"), t0 + 10 * 60_000, 60_000)
+        val waiting = listOf(Untranscribed(t0, t0 + 60_000), Untranscribed(t0 + 10 * 60_000, t0 + 11 * 60_000))
+        val fresh = DrivePlan.day(
+            "2025-11-30", emptyList(), waiting, listOf(chunk, later), zone,
+            nowMs = t0 + 11 * 60_000 + 1000, transcribe = false,
+        )
+        assertEquals("the last piece is still open", listOf("2025-11-30_1805.ogg"), fresh.map { it.name })
+        val quiet = DrivePlan.day(
+            "2025-11-30", emptyList(), waiting, listOf(chunk, later), zone,
+            nowMs = t0 + 11 * 60_000 + DrivePlan.SETTLE_MS, transcribe = false,
+        )
+        assertEquals(listOf("2025-11-30_1805.ogg", "2025-11-30_1815.ogg"), quiet.map { it.name })
+        assertTrue("no text is planned at all", quiet.none { it.name.endsWith(".txt") || it.name.endsWith(".srt") })
+    }
+
+    @Test
+    fun `renaming the top folder keeps what is in Drive and puts what follows in the new one`() {
+        val drive = FakeDrive()
+        val ledger = DriveLedger(File(tmp(), "ledger.json"))
+        DriveSync(drive, ledger, tmp()).run(listOf(planned("d", "a.txt", "1")))
+        drive.calls.clear()
+        assertEquals(1, DriveSync(drive, ledger, tmp(), rootName = "Audios").run(listOf(planned("d", "b.txt", "1"))))
+        assertEquals(listOf("folder Audios", "folder d", "create b.txt"), drive.calls)
+        assertEquals("nothing was uploaded twice", 1, drive.items.values.count { it.first == "a.txt" })
+        val root = drive.items.entries.single { it.value.first == "Audios" }.key
+        assertEquals(root, drive.items.values.last { it.first == "d" }.second)
+    }
+
+    @Test
+    fun `a ledger written before the folder had a name keeps its folders`() {
+        val drive = FakeDrive()
+        val root = drive.createFolder("Go Ahead", null)
+        val day = drive.createFolder("d", root)
+        val ledger = DriveLedger(File(tmp(), "ledger.json"))
+        ledger.setFolder("_root", root)
+        ledger.setFolder("d", day)
+        drive.calls.clear()
+        assertEquals(1, DriveSync(drive, ledger, tmp()).run(listOf(planned("d", "a.txt", "1"))))
+        assertEquals("no folder was made again", listOf("create a.txt"), drive.calls)
+    }
+
+    @Test
     fun `first run creates the folders and uploads, a second run uploads nothing`() {
         val drive = FakeDrive()
         val ledger = DriveLedger(File(tmp(), "ledger.json"))

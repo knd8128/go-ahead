@@ -3,6 +3,63 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-02 — 0.6.0: the third round, and the place file that was never written where he looks
+
+**Done** — Ask: a user wrote at 11:40 with one bug and four asks after a morning on 0.5.0; work
+them and send both users a new version. All five are in 0.6.0 (versionCode 7).
+- **The place file.** He turned «Guardar dónde se grabó» on and found nothing. Two causes, both
+  fixed. The file only ever existed in a share-sheet export — never in the Drive copy, which is
+  where he reads everything — so the day's places now go to the day's folder in Drive. And the
+  switch now has to prove itself: Settings says when the last fix was saved and how many there
+  are, or why there is none (permission, the phone's location off, no fix); turning it on takes a
+  fix at once and «Guardar uno ahora» takes one on demand. Three ways it could write nothing and
+  say nothing are closed: a provider that never answers is given 20 s and then cancelled, what the
+  phone already knows (a fix under 15 min old) is used instead of writing nothing, and a try that
+  gives nothing is retried in a minute rather than in ten.
+- **The place file as its own stream** (`PlaceLog.csv`, `csvBetween`): `hora,lat,lon`, one line per
+  fix, which is one line per audio file since a fix is taken when a conversation starts. It goes to
+  the day's folder in Drive as `ubicaciones.csv` and rides beside an export as
+  `<base>_lugares.csv`. The transcript stays out of it.
+- **Transcription is a switch** (`ChargingJob.transcribeHere`, on by default). Off: both jobs are
+  cancelled, no model is loaded, «Transcribir ahora» is gone, and the copy stops making audio wait
+  for a transcript it will never get — the day's pieces go up as audio named by the moment they
+  started, with no `.txt` or `.srt`. The audio is kept and the cursor never moves, so turning it
+  back on transcribes what piled up.
+- **The Drive folder is named by the user.** The ledger keys its folders by that name: renaming
+  sends what follows to the new folder and leaves what is in Drive where it is, and a ledger
+  written before the name existed is adopted so an upgrade does not make a second folder.
+- **The recording outlives the window.** Its notification now reads «Grabando · 72 % · respaldado
+  11:48» and carries a «Detener» action (the same as turning the switch off, so it does not come
+  back at boot). Settings adds «Detener y cerrar» and, while Android may still sleep the app, a row
+  that opens Android's own battery-exemption screen; nothing is requested silently.
+120 JVM tests (8 new: `PlacesTest`, four in `DriveTest`). 0.6.0 published as GitHub pre-release
+`v0.6.0` and the link sent to both users.
+**Decided** — Roadmap 2026-12-02 «Third round of user feedback (0.5.0 → 0.6.0)»; ADR 0001 and
+ADR 0004 follow-ups.
+- Claude: with transcription on, untranscribed audio still waits for its text, so a conversation
+  is never copied twice under two names; only with transcription off does audio go up on its own.
+- Claude: renaming the Drive folder does not move or re-upload what is already there — a rename is
+  about where the next file goes, and moving gigabytes because of a text field is not.
+- Claude: no new ADR; this is ADR 0001's rule holding with less leaving the phone, not a new one.
+**Pending** — The place file on a real phone (the emulator never produced a fix of its own). The
+Drive copy of `ubicaciones.csv` and the folder rename against a real Drive. Whether the users'
+Samsungs keep the service alive once Android is told not to sleep it.
+**Blocked** — Nothing.
+**Notes** — Verified on the emulator (API 36.1, es-MX, two synthetic 5.7 s Ogg Opus chunks with
+TTS speech ten minutes apart, two fixes injected as the recorder would have written them):
+Parakeet transcribed both pieces; «Todo el día» → «Exportar audio» wrote
+`2026-12-02_1154-1204.ogg`, `…_lugares.txt` and `…_lugares.csv`, the CSV being exactly
+`hora,lat,lon` / `11:54,20.588800,-100.389900` / `12:04,20.612300,-100.401200`; turning
+«Transcribir en este celular» off cancelled both ChargingJob schedules and left the rest of
+Settings coherent; the location rows, the service rows and «Dejar que siga activa» render in
+es-MX. ⚠️ The emulator's own location never answered — `adb emu geo fix` left
+`last location=null` — which is why the 20 s deadline and the last-known fallback exist, and why a
+real phone is the only proof that the file now fills. Drive was not exercised: the AVD that holds
+a Google account could not boot, the Mac was at 0 GB free (2.9 GB of regenerable Gradle build
+cache dropped to finish the build; `~/.claude/disk-watch.log` shows its own escalation had already
+failed).
+External: GitHub release `v0.6.0` on the public repo.
+
 ## 2026-12-02 — 0.5.0: the second round of user feedback, eight asks
 
 **Done** — Ask: a user asked for eight things the night before; build them and send both users a
