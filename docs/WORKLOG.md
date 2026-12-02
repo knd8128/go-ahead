@@ -56,7 +56,9 @@ Drive client keeps working. Fixes found by looking at the running app, not by th
 and «más de 1 meses» (plurals), «Del Hoy al Hoy» (a span now reads «Solo el 2 dic 2026»), «0 MB»
 for a first day (now kilobytes), a blank calendar grid for the rest of the month, the custom hour
 range inheriting the name of the range it started from, and a settings screen that showed a stale
-weight after a recording. Emulator app uninstalled and emulator closed afterwards.
+weight after a recording. Emulator app uninstalled and emulator closed afterwards; `android/app/build` (2.2 GB) and the
+scratchpad copy of the APK were deleted once the release was published and its download
+verified, so the next build of this repo starts from scratch (≈ 12 min).
 External: GitHub release `v0.5.0` on the public repo.
 
 ## 2026-12-01 — 0.4.1: aubergine accent

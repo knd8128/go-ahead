@@ -104,8 +104,19 @@ requirement and built with the product's own patterns, not always in the shape i
 - **Decided**: no new ADR for 0.5.0; three follow-ups instead (0001 microphone and places, 0003
   deletion by the user, 0004 the split export), because none of them changes a decision, they
   extend one. Status: done.
+- **Decided**: `PendantLinkTest`'s «location is never asked for the pendant» assertion was
+  re-expressed rather than removed. Ask 7 needs the permission in the manifest, so the invariant
+  moved to where it can still be checked: the pendant's BLE scan keeps `neverForLocation`, a new
+  guard walks `pendant/` for any use of location, and `RecordingTest` walls location to
+  `Places.kt` and the microphone to `MicRecorder.kt`, the way network code is walled to
+  `DriveApi.kt`. The guard was obeyed first and explained afterwards, in the test's own KDoc and
+  in the ADR 0001 follow-up. Status: done.
 - **Noted**: the eight asks are a user's words, not a design. Where the literal shape would have
   broken the product's own patterns it was adapted and recorded here. Status: agreed.
+- **Pending**: the phone's microphone has never recorded a real voice. The emulator feeds silence,
+  so what 0.5.0 proves is that the encoder, the chunk files, the pendant pause and the restore
+  work — not how the recording sounds. Next step: a minute recorded on a real phone, transcribed,
+  and the text compared with what was said. Status: agreed.
 - **Proposed**: speaker turns, a launcher icon of our own, and the offline-storage sync are still
   open from earlier sessions. Status: proposed.
 
