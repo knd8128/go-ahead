@@ -60,6 +60,29 @@ in common messaging and storage apps.
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
+### 2026-12-02 — Third round of user feedback (on 0.5.0), not started
+
+A user wrote at 11:40 after a morning on 0.5.0 (paraphrased; public repo). Nothing is built yet;
+each item is recorded as asked, to be turned into the product's own patterns before it is built.
+
+- **Reported**: «Save where it was recorded» is not producing the place file on his phone, while
+  the Drive copy and the shape of what is uploaded are what he wanted. First suspicion to check:
+  the location permission is never granted or the fix times out, so the file is written empty or
+  skipped silently; whatever the cause, a switch that is on and produces nothing is a defect, and
+  the screen has to say when a place is missing. Status: proposed (bug, next).
+- **Asked**: the place file as its own stream, a line per new audio file, in the shape
+  `hora,lat,lon` (`08:25,20.5888,-100.3899`), landing beside the audio in the Drive copy and not
+  only in an export. Status: proposed.
+- **Asked**: a way to turn transcription off entirely, so the app is a bridge that moves audio
+  (and the place file) and nothing else; he only wants transcription when he has no internet, and
+  does not want the phone spending itself on it otherwise. The place file must survive that
+  switch. Status: proposed.
+- **Asked**: choose the destination folder of the Drive copy instead of «Go Ahead» (he himself
+  said to drop it if it is complex). Status: proposed.
+- **Asked**: a foreground service with a permanent notification, so the app keeps recording when
+  its window is closed or «close all» is used, and the notification shows that it is running, the
+  pendant's battery and the last sync already backed up. Status: proposed.
+
 ### 2026-12-02 — Second user feedback (0.4.1 → 0.5.0)
 
 A user sent eight asks the night of 2026-12-01 (paraphrased; public repo). Each was taken as a
