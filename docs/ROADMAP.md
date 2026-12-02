@@ -63,6 +63,22 @@ in common messaging and storage apps.
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
 
+### 2026-12-02 (16:37) — Leo's first feedback on 0.6.0
+
+- **Bug, confirmed from his screenshots: with transcription off, audio does not reach Drive.** His
+  Drive folder for 2026-12-02 at 15:50 has `2026-12-02_1212.ogg` (uploaded 14:49) but nothing for the
+  13:08–14:51 and 14:55–15:49 conversations, which the app shows as «Sin transcribir todavía · el
+  audio ya está». 0.6.0 promised the bridge mode still saves and uploads audio and location; he
+  suspects the upload is triggered by the transcription. Screenshots:
+  `~/Library/Caches/jarvix-wa-media/personal-3EB08FD4150DDEF4D9EC7D.jpg` (Drive) and
+  `…-3EB039A8DA13AE64441B13.jpg` (home). Answered him as JARVIX (`3EB0D14DB4857F6B67D012`): failure
+  acknowledged, no date given. Next: find the upload trigger, fix, 0.6.1. Status: proposed (Abraham to
+  say go).
+- **Leo asks: pause the Omi by schedule** — choose the hours in which it listens, with more options
+  like the filters. Passed to Abraham, not promised. Status: proposed.
+- **Leo asks: a dot on each conversation that shows its audio is already uploaded.** Passed to
+  Abraham, not promised. Status: proposed.
+
 ### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
 
 - **No answer yet on 0.6.0.** Neither user said anything about the release between 12:34 and 15:10;
