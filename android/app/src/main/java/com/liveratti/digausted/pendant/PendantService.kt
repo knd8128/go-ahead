@@ -34,7 +34,7 @@ class PendantService : Service() {
             return START_NOT_STICKY
         }
         channels(this)
-        startForeground(ONGOING_ID, notification(describe(this, host.status)), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        startForeground(ONGOING_ID, notification(describe(this, host.status)), types(this))
         host.onServiceStatus = { s ->
             val text = describe(this, s)
             if (text != lastText) {
@@ -60,6 +60,19 @@ class PendantService : Service() {
         .build()
 
     companion object {
+        /**
+         * `connectedDevice`, plus `location` while the user asked for places and granted the
+         * permission: a foreground service of that type is what lets the phone say where it is
+         * with the screen off, instead of asking for location «all the time».
+         */
+        private fun types(context: Context): Int {
+            var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            if (com.liveratti.digausted.recording.Places.enabled(context)) {
+                types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            }
+            return types
+        }
+
         private const val CHANNEL_ONGOING = "pendant"
         private const val CHANNEL_NOTICE = "pendant_notice"
         private const val ONGOING_ID = 1
@@ -121,6 +134,9 @@ class PendantService : Service() {
 /** After a reboot, the pendant comes back on its own if the switch was on. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) PendantService.sync(context)
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        // A phone that died while its microphone was recording left the pendant paused.
+        com.liveratti.digausted.recording.Mic.restorePendant(context)
+        PendantService.sync(context)
     }
 }

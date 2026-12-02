@@ -96,3 +96,13 @@ Verified on the emulator (API 36.1) with synthetic Spanish chunks: untranscribed
 day» → one 27.48 s Ogg of three pieces (27.456 s of chunks) that ffmpeg decodes; `.txt`/`.srt`
 timed on it; a selected piece transcribed by the background job stays selected; the switch
 schedules and cancels job 3. 72 JVM tests (3 new). Not yet seen on a user's phone.
+
+## Follow-up (2026-12-02): an export is cut into parts that fit
+
+The user feeds the exported audio to a cloud assistant that refuses a file over 50 MB or longer
+than 9 h, and a whole day already passes both. `Export.parts` now cuts a selection into as few
+parts as possible, always between chunks, so no audio is lost and no part is re-encoded: a part
+is itself a list of conversation groups, joined by the same `joinOgg` and timed by the same
+`layout`, and each part's text is trimmed to what is said inside it (`Export.said`). One part
+keeps the old name; several get `_1-3`, `_2-3`… Sizes come from the chunk files' lengths and the
+silence that joins them, so planning the cut reads no audio.

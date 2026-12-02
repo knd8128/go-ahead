@@ -226,7 +226,23 @@ class PendantLinkTest {
         assertTrue(manifest.contains("neverForLocation"))
         assertTrue(manifest.contains("android.permission.BLUETOOTH_CONNECT"))
         assertTrue(manifest.contains("android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"))
-        assertFalse("location is never asked for the pendant", manifest.contains("ACCESS_FINE_LOCATION"))
-        assertTrue(manifest.contains("android:foregroundServiceType=\"connectedDevice\""))
+        assertTrue(manifest.contains("android:foregroundServiceType=\"connectedDevice|location\""))
+    }
+
+    /**
+     * ⚠️ Until 2026-12-02 this test also asserted that the manifest held no location permission
+     * at all, which was the same thing as «the pendant's scan never drags location in». The user
+     * then asked for the place a conversation started to be exported beside its audio, so the
+     * permission exists — asked for only by that switch, and used by one file. What the scan must
+     * never do is unchanged and is now checked where it can be: `neverForLocation` above, and no
+     * location in the pendant's own code here.
+     */
+    @Test
+    fun `the pendant's own code never asks where the phone is`() {
+        for (file in File("src/main/java/com/liveratti/digausted/pendant").walkTopDown().filter { it.extension == "kt" }) {
+            val code = file.readText()
+            assertFalse("${file.name} must not use location", code.contains("android.location"))
+            assertFalse("${file.name} must not use LocationManager", code.contains("LocationManager"))
+        }
     }
 }

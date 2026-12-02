@@ -78,6 +78,14 @@ class TranscriptStore(val root: File) {
         cursors[day] = toMs
     }
 
+    /** Deletes one day's transcript, only because the user asked for that day to go. */
+    @Synchronized
+    fun deleteDay(day: String) {
+        File(root, "$day.jsonl").delete()
+        File(root, "$day.cursor").delete()
+        cursors.remove(day)
+    }
+
     /** Days that have any transcript at all, newest first. */
     @Synchronized
     fun days(): List<String> =

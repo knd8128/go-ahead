@@ -43,9 +43,13 @@ class AudioStore(
     var dropped: Int = readInt(DROPPED_FILE)
         private set
 
-    /** Writes the chunk as one Ogg Opus file. True iff it landed whole. Never touches the network. */
+    /**
+     * Writes the chunk as one Ogg Opus file. True iff it landed whole. Never touches the
+     * network. [encoder] says which microphone made it — the pendant or this phone — and is
+     * written into the file's own tags, so a chunk on disk still says where it came from.
+     */
     @Synchronized
-    fun file(chunk: ChunkCutter.Chunk): Boolean {
+    fun file(chunk: ChunkCutter.Chunk, encoder: String = PENDANT): Boolean {
         val packets = chunk.packets.filter { p ->
             val ok = p.isNotEmpty() && p.size <= MAX_PACKET_BYTES
             if (!ok) bumpDropped()
@@ -57,7 +61,7 @@ class AudioStore(
         val bytes = OggOpus.write(
             packets,
             serial = (startMs xor (startMs ushr 32)).toInt(),
-            comments = listOf("DIGA_USTED_STARTED_AT_MS=$startMs", "ENCODER=Omi pendant"),
+            comments = listOf("DIGA_USTED_STARTED_AT_MS=$startMs", "ENCODER=$encoder"),
         )
         val day = File(root, dayOf(startMs)).apply { mkdirs() }
         return durable(day, String.format("%013d-%d.ogg", startMs, durationMs), bytes)
@@ -99,6 +103,24 @@ class AudioStore(
 
     @Synchronized
     fun bytesOnDisk(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+    @Synchronized
+    fun bytesOf(day: String): Long =
+        File(root, day).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+    /**
+     * Deletes one day's audio and says how many bytes went. ⚠️ Called only because the user
+     * asked for that day to go (ADR 0003 follow-up, 2026-12-02): nothing here ever deletes to
+     * make room.
+     */
+    @Synchronized
+    fun deleteDay(day: String): Long {
+        if (!DAY.matches(day)) return 0
+        val directory = File(root, day)
+        if (!directory.isDirectory) return 0
+        val bytes = directory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        return if (directory.deleteRecursively()) bytes else 0
+    }
 
     /** Less than a day and a half of audio left on the phone's disk. */
     fun lowOnSpace(): Boolean = root.usableSpace < LOW_SPACE_BYTES
@@ -144,6 +166,8 @@ class AudioStore(
 
     companion object {
         const val MAX_PACKET_BYTES = 0xFFFF
+        const val PENDANT = "Omi pendant"
+        const val PHONE = "phone microphone"
         /** ~1.5 days of pendant Opus (≈ 70 MB a day) plus room for the transcriber's work. */
         const val LOW_SPACE_BYTES = 500L shl 20
         private const val DROPPED_FILE = "dropped.count"

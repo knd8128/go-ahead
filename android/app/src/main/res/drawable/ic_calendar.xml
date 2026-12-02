@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stroke icon in the design proposal's style (24 px grid): a month. Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M4.5,6.5 L19.5,6.5 L19.5,19.5 L4.5,19.5 Z M4.5,10.5 L19.5,10.5 M8.5,4.5 L8.5,8 M15.5,4.5 L15.5,8"/>
+    <path android:fillColor="#FF000000"
+        android:pathData="M7.6,13.2 L9.4,13.2 L9.4,15 L7.6,15 Z M11.1,13.2 L12.9,13.2 L12.9,15 L11.1,15 Z M14.6,13.2 L16.4,13.2 L16.4,15 L14.6,15 Z M7.6,16.4 L9.4,16.4 L9.4,18.2 L7.6,18.2 Z M11.1,16.4 L12.9,16.4 L12.9,18.2 L11.1,18.2 Z"/>
+</vector>

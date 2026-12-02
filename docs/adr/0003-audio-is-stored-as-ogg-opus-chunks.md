@@ -45,3 +45,18 @@ Phase 2 must decode the audio on the phone for the recognizer.
 - 2026-11-30: `RecordingTest` (9 tests) — Ogg CRC vector, TOC durations, page layout, ffmpeg
   decodes a file built from libopus packets to the same 3.00 s, store naming/day/drops/ends,
   no network code or permission, backups off. Not yet verified with a real pendant's packets.
+
+## Follow-up (2026-12-02): the user may let go of dates, and the phone may be the source
+
+Two changes in 0.5.0 touch the store. Point 3 above stands: **the app still never evicts
+anything to make room.**
+
+- **Deletion is the user's, by date, and only there.** The user asked to see what is kept on the
+  phone and to let go of part of it («the three oldest months»). Settings → «Recordings on this
+  phone» shows the span and the weight, offers «more than 1 / 3 / 6 months old» and a pair of date
+  pickers, and deletes only after a dialog that names the days and the amount. It deletes a day's
+  audio, its transcript (segments and cursor) and its places together, cancelling any transcription
+  run first; `recording/Purge.kt` chooses the days and `AudioStore.deleteDay` refuses a name that
+  is not a `yyyy-MM-dd` day of the store.
+- **A chunk may come from the phone's own microphone**, with the same name and layout; the tag
+  `ENCODER` says which source wrote it. See the ADR 0001 follow-up of the same date.

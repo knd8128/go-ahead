@@ -13,6 +13,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.BatteryManager
+import android.os.PowerManager
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -91,11 +93,21 @@ class TranscribeService : Service() {
  * The charging half of ADR 0001: while the phone charges, a job drains whatever is pending, a
  * slice of [SLICE_MS] at a time (a plain job gets about ten minutes). When the user leaves
  * «transcribe without charging» on (the default), a second schedule of the same job runs every
- * 15 minutes off the charger too, as long as the battery is not low. Transcription resumes
- * where it stopped, so slices add up; the job comes back every [PERIOD_MS] while there is work.
+ * 15 minutes off the charger too. Transcription resumes where it stopped, so slices add up; the
+ * job comes back every [PERIOD_MS] while there is work.
+ *
+ * Off the charger it stops for two things and nothing else (asked for on 2026-12-01: text
+ * should not wait on a condition the user cannot see): the phone's own battery saver, and a
+ * battery under [FLOOR_PERCENT], where what is left belongs to the recording rather than to
+ * catching up on text.
  */
 class ChargingJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
+        if (!mayRun(this)) {
+            // Not now: the job is asked for again rather than dropped.
+            jobFinished(params, true)
+            return false
+        }
         val host = TranscriptionHost.of(this)
         host.start(sliceMs = SLICE_MS) { _ -> jobFinished(params, false) }
         return true
@@ -111,6 +123,9 @@ class ChargingJob : JobService() {
         /** The same job without the charger, when the user chose «transcribe without charging». */
         private const val ANY_TIME_ID = 3
         const val SLICE_MS = 8 * 60_000L
+
+        /** Off the charger, transcription leaves this much battery for the recording itself. */
+        const val FLOOR_PERCENT = 10
         private const val PERIOD_MS = 30 * 60_000L
         private const val ANY_TIME_PERIOD_MS = 15 * 60_000L
         private const val PREFS = "transcription"
@@ -126,6 +141,19 @@ class ChargingJob : JobService() {
         fun setAnyTime(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ANY_TIME, on).apply()
             schedule(context)
+        }
+
+        /**
+         * Whether a slice may run now: always while charging, otherwise unless the phone is in
+         * battery saver or under [FLOOR_PERCENT].
+         */
+        fun mayRun(context: Context): Boolean {
+            val battery = context.getSystemService(BatteryManager::class.java)
+            if (battery?.isCharging == true) return true
+            val power = context.getSystemService(PowerManager::class.java)
+            if (power?.isPowerSaveMode == true) return false
+            val level = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+            return level < 0 || level >= FLOOR_PERCENT
         }
 
         /** Idempotent: leaves an already scheduled job alone so its period is not reset. */
@@ -145,7 +173,6 @@ class ChargingJob : JobService() {
             } else if (scheduler.getPendingJob(ANY_TIME_ID) == null) {
                 scheduler.schedule(
                     JobInfo.Builder(ANY_TIME_ID, ComponentName(context, ChargingJob::class.java))
-                        .setRequiresBatteryNotLow(true)
                         .setPersisted(true)
                         .setPeriodic(ANY_TIME_PERIOD_MS)
                         .build(),

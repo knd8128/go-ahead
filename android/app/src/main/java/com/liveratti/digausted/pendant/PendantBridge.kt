@@ -1,6 +1,8 @@
 package com.liveratti.digausted.pendant
 
 import com.liveratti.digausted.recording.AudioStore
+import com.liveratti.digausted.recording.OggOpus
+import com.liveratti.digausted.recording.Places
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -546,6 +548,9 @@ class PendantBridge(
     private fun file(chunk: ChunkCutter.Chunk) {
         val ok = synchronized(store) { store.file(chunk) }
         if (!ok) Log.w(TAG, "a chunk did not reach the disk whole")
+        val startMs = Math.round(chunk.startedAt * 1000)
+        val heardMs = chunk.packets.sumOf { OggOpus.samples48k(it).toLong() } / 48
+        Places.of(app).onChunk(startMs, startMs + heardMs)
     }
 
     private fun onTick() {

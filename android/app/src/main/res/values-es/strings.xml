@@ -95,7 +95,7 @@
     <string name="tab_settings">Configuración</string>
     <string name="transcription_section">Transcripción</string>
     <string name="transcribe_any_time">Transcribir sin esperar a cargar</string>
-    <string name="transcribe_any_time_note">Cada pocos minutos, mientras la batería no esté baja. Una hora de audio gasta cerca del 1\u00A0% de la batería. Apagado: solo mientras carga.</string>
+    <string name="transcribe_any_time_note">Cada pocos minutos. Una hora de audio gasta cerca del 1\u00A0% de la batería, así que solo se detiene con el ahorro de batería o abajo del 10\u00A0%. Apagado: solo mientras carga.</string>
     <string name="transcribe_note_any_time">Sin internet. Sigue sola cada pocos minutos.</string>
     <!-- Copia a Google Drive -->
     <string name="drive_section">Google Drive</string>
@@ -115,4 +115,73 @@
     <string name="play">Reproducir</string>
     <string name="pause">Pausa</string>
     <string name="audio_position">Posición del audio</string>
+
+    <!-- Apariencia (0.5.0) -->
+    <string name="appearance_section">Apariencia</string>
+    <string name="theme_system">Como el celular</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+
+    <!-- Horarios (0.5.0) -->
+    <string name="windows_section">Horarios</string>
+    <string name="windows_note">Elige un horario en Hoy y solo se listan las conversaciones de esas horas, todos los días. Los nombres y las horas los cambias tú.</string>
+    <string name="window_work">Trabajo</string>
+    <string name="window_personal">Personal</string>
+    <string name="window_any">Todas</string>
+    <string name="window_custom">Otro…</string>
+    <string name="window_custom_name">Otro</string>
+    <string name="window_add">Agregar horario</string>
+    <string name="window_remove">Quitar</string>
+    <string name="window_name">Nombre</string>
+    <string name="window_from">Desde</string>
+    <string name="window_to">Hasta</string>
+    <string name="window_nothing">Nada en ese horario.</string>
+    <string name="window_crosses_midnight">%1$s a %2$s, pasada la medianoche</string>
+
+    <!-- Calendario (0.5.0) -->
+    <string name="calendar">Calendario</string>
+    <string name="calendar_hint">Toca un día para verlo. Mantén presionado un día para seleccionarlo y exportarlo.</string>
+    <string name="month_previous">Mes anterior</string>
+    <string name="month_next">Mes siguiente</string>
+    <string name="only_day">Solo %1$s</string>
+    <string name="every_day">Todos los días</string>
+
+    <!-- Grabaciones en este celular (0.5.0) -->
+    <string name="storage_section">Grabaciones en este celular</string>
+    <string name="storage_what">%1$s en %2$d días</string>
+    <string name="storage_what_one">%1$s en un día</string>
+    <string name="storage_span">Del %1$s al %2$s</string>
+    <string name="storage_span_one">Solo el %1$s</string>
+    <string name="storage_empty">Todavía no hay nada grabado en este celular.</string>
+    <string name="storage_delete_months">Lo de más de %1$d meses</string>
+    <string name="storage_delete_month">Lo de más de un mes</string>
+    <string name="storage_delete_range">Elegir fechas…</string>
+    <string name="storage_nothing_there">No se grabó nada en esas fechas.</string>
+    <string name="storage_confirm_title">¿Eliminar estas grabaciones?</string>
+    <string name="storage_confirm_body">%1$d días: %2$s de audio y su texto se van de este celular para siempre. Lo que ya exportaste o se copió a Drive se queda donde está.</string>
+    <string name="storage_confirm_body_one">Un día: %1$s de audio y su texto se van de este celular para siempre. Lo que ya exportaste o se copió a Drive se queda donde está.</string>
+    <string name="storage_deleted">Se eliminaron %1$d días, %2$s.</string>
+    <string name="storage_deleted_one">Se eliminó un día, %1$s.</string>
+    <string name="delete">Eliminar</string>
+
+    <!-- Micrófono del celular (0.5.0) -->
+    <string name="mic_section">Micrófono de este celular</string>
+    <string name="mic_record">Grabar con este celular</string>
+    <string name="mic_recording">Grabando con este celular</string>
+    <string name="mic_recording_for">Grabando con este celular · %1$s</string>
+    <string name="mic_stop">Detener</string>
+    <string name="mic_note">Para cuando no traes el collar. El collar se pausa mientras el celular graba y se vuelve a activar cuando detienes.</string>
+    <string name="mic_denied">Sin permiso de micrófono este celular no puede grabar.</string>
+    <string name="mic_failed">El micrófono de este celular no empezó a grabar.</string>
+    <string name="channel_microphone">Grabando con el celular</string>
+
+    <!-- Dónde se grabó (0.5.0) -->
+    <string name="places_section">Dónde se grabó</string>
+    <string name="places_copy">Guardar dónde se grabó</string>
+    <string name="places_note">Al exportar se agrega un archivo más con las coordenadas y una liga de Google Maps de cada conversación. Se queda en el celular hasta que lo exportes.</string>
+    <string name="places_denied">Sin permiso de ubicación no se puede guardar el lugar.</string>
+    <string name="places_file_title">Dónde se grabó</string>
+    <string name="places_unknown">%1$s  sin ubicación</string>
+    <string name="export_places">Exportar lugares</string>
+    <string name="places_file_suffix">_lugares</string>
 </resources>

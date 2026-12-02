@@ -136,6 +136,35 @@ class RecordingTest {
         assertEquals(setOf("www.googleapis.com"), hosts)
     }
 
+    /**
+     * ADR 0001's 2026-12-02 follow-up: the phone is asked where it is only because the user
+     * turned «Save where it was recorded» on, and only one file asks. Everywhere else a fix is
+     * data already on disk. ⚠️ This is what the pendant's old «no location in the manifest»
+     * guard protected, now that the user asked for the place of a conversation.
+     */
+    @Test
+    fun `where the phone is, is asked by Places alone`() {
+        for (f in sources) {
+            if (f.name == "Places.kt") continue
+            val text = f.readText()
+            for (word in listOf("android.location", "LocationManager", "getCurrentLocation", "ACCESS_FINE_LOCATION")) {
+                assertFalse("${f.name} mentions $word", text.contains(word))
+            }
+        }
+    }
+
+    /** The phone's microphone is opened in one file, and nothing plays what it hears back. */
+    @Test
+    fun `the microphone is opened by MicRecorder alone`() {
+        for (f in sources) {
+            if (f.name == "MicRecorder.kt") continue
+            val text = f.readText()
+            for (word in listOf("AudioRecord", "MediaRecorder.AudioSource")) {
+                assertFalse("${f.name} mentions $word", text.contains(word))
+            }
+        }
+    }
+
     @Test
     fun `backups are off, so audio does not leave through the cloud backup either`() {
         val manifest = File("src/main/AndroidManifest.xml").readText()

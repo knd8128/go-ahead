@@ -86,3 +86,30 @@ Built in `android/.../drive/`. What it does, so the rule above stays checkable:
   low. Uploads are resumable in 4 MB pieces.
 - Turning it off stops the jobs; files already in Drive stay. If Google asks for consent again
   (access removed in the Google Account), the background run stops and Settings shows «Authorize».
+
+## Follow-up (2026-12-02): the phone's own microphone, and where a conversation started
+
+0.5.0 adds two sources of data the rule above has to cover. Both stay on the phone, and both are
+off until the user turns them on.
+
+- **The microphone of the phone** (`recording/MicRecorder.kt`, `recording/MicService.kt`). The
+  user asked to be able to record without wearing the pendant. It produces the same 20 ms Opus
+  packets and the same chunk files as the pendant, so nothing downstream changes, and the chunk's
+  tags say which of the two recorded it. `RECORD_AUDIO` is asked for the first time the user taps
+  «Record with this phone», the service runs in the foreground with a notification and a stop
+  action, and only `MicRecorder` opens `AudioRecord` (guard test in `RecordingTest`). One source
+  at a time: starting the microphone pauses the pendant and stopping it turns the pendant back on,
+  with the paused flag on disk so a process death cannot leave the user silently not recording.
+- **Where a conversation started** (`recording/Places.kt`). The user asked for the coordinates of
+  each conversation so his cloud assistant can place it. With «Save where it was recorded» on, the
+  phone takes a fix when audio starts after a pause of more than 3 min, and at most every 10 min
+  while it records; a fix is a line in `noBackupFilesDir/places/<day>.jsonl` and never leaves the
+  phone by itself. An export then carries one more text file with, per conversation, the time, the
+  coordinates, the accuracy and a plain `maps.google.com` search link; with the Drive copy on it
+  goes to Drive with the rest. `ACCESS_COARSE_LOCATION`/`ACCESS_FINE_LOCATION` are asked for by
+  that switch alone, `FOREGROUND_SERVICE_LOCATION` (not background location) is what lets the fix
+  happen with the screen off, and only `Places.kt` touches `android.location` (guard test).
+  ⚠️ This is why `PendantLinkTest` no longer asserts that the manifest holds no location
+  permission: what that assertion protected — the pendant's BLE scan never dragging location in —
+  is now checked where it belongs (`neverForLocation` on the scan, and no location in the
+  pendant's own code).

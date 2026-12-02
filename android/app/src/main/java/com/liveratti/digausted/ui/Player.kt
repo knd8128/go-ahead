@@ -129,7 +129,7 @@ fun PlayerBar(player: ConversationPlayer?, format: (Long) -> String, modifier: M
             // The Slider keeps its first callback, built while the player was still loading.
             onValueChangeFinished = { latest?.let { it.seek((dragValue * it.lengthMs).toLong()) }; dragging = false },
             enabled = player != null,
-            colors = SliderDefaults.colors(thumbColor = Palette.Accent, activeTrackColor = Palette.Accent, inactiveTrackColor = Palette.Track),
+            colors = SliderDefaults.colors(thumbColor = Palette.AccentLine, activeTrackColor = Palette.AccentLine, inactiveTrackColor = Palette.Track),
             modifier = Modifier.weight(1f).semantics { contentDescription = positionLabel },
         )
         Text(

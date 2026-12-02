@@ -71,6 +71,78 @@ object Export {
         })
     }
 
+    /**
+     * What one exported audio file may hold. The user feeds the export to a cloud assistant that
+     * refuses an Ogg over 50 MB or longer than 9 h (reported 2026-12-01), so an export that would
+     * pass either limit is written as several files instead of one the assistant cannot read.
+     */
+    data class Limits(val maxBytes: Long = MAX_PART_BYTES, val maxMs: Long = MAX_PART_MS)
+
+    /** 50 MB. */
+    const val MAX_PART_BYTES = 50L shl 20
+
+    /** 9 hours. */
+    const val MAX_PART_MS = 9 * 3_600_000L
+
+    /** One silence packet plus its lacing byte, the cost of 20 ms of hole in a file. */
+    private const val SILENCE_COST = 4L
+
+    /**
+     * [groups] cut into parts that each fit in [limits]. A part is itself a list of groups, so
+     * its audio and its text are written by the same [joinOgg] and [layout] as an unsplit
+     * export; nothing else in the export has to know about parts.
+     *
+     * The cut always falls between two chunks, never inside one: a group too long for a part
+     * carries on as a new group in the next part, which starts its own clock at the chunk that
+     * opens it. Sizes come from the chunks' own lengths on disk, so no audio is read to decide.
+     */
+    fun parts(groups: List<List<AudioStore.Stored>>, limits: Limits = Limits()): List<List<List<AudioStore.Stored>>> {
+        val out = mutableListOf<List<List<AudioStore.Stored>>>()
+        var part = mutableListOf<MutableList<AudioStore.Stored>>()
+        var bytes = 0L
+        var ms = 0L
+        var clock = 0L
+        var open = false
+        for (group in groups) {
+            if (group.isEmpty()) continue
+            open = false
+            for (chunk in group) {
+                var hole = if (open) (chunk.startedAtMs - clock).coerceAtLeast(0) else 0L
+                var addBytes = chunk.file.length() + hole / 20 * SILENCE_COST
+                var addMs = hole + chunk.durationMs
+                if (part.isNotEmpty() && (bytes + addBytes > limits.maxBytes || ms + addMs > limits.maxMs)) {
+                    out += part
+                    part = mutableListOf()
+                    bytes = 0
+                    ms = 0
+                    open = false
+                    hole = 0
+                    addBytes = chunk.file.length()
+                    addMs = chunk.durationMs
+                }
+                if (open) part.last() += chunk else part += mutableListOf(chunk).also { open = true }
+                bytes += addBytes
+                ms += addMs
+                clock = chunk.startedAtMs + chunk.durationMs
+            }
+        }
+        if (part.isNotEmpty()) out += part
+        return out
+    }
+
+    /**
+     * [cs] as this [part] heard them: only the segments whose audio is in this part, so the
+     * `.srt` beside a part is timed on that part and never points past its end. A segment that
+     * straddles a cut is kept on both sides, where its words are.
+     */
+    fun said(cs: List<Conversation>, part: List<List<AudioStore.Stored>>): List<Conversation> {
+        val from = part.firstOrNull()?.firstOrNull()?.startedAtMs ?: return emptyList()
+        val to = part.last().maxOf { it.startedAtMs + it.durationMs }
+        return cs.mapNotNull { c ->
+            c.segments.filter { it.startMs < to && it.endMs > from }.takeIf { it.isNotEmpty() }?.let { Conversation(it) }
+        }
+    }
+
     /** One Ogg Opus file of [chunks] with silence in the holes. The audio starts at the first chunk's start. */
     fun joinOgg(chunks: List<AudioStore.Stored>): ByteArray =
         java.io.ByteArrayOutputStream().also { joinOgg(listOf(chunks), it) }.toByteArray()

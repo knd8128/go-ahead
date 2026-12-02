@@ -1,12 +1,13 @@
 # Roadmap and decision register
 
-Living doc. Last revision: 2026-12-01. Dates are always absolute.
+Living doc. Last revision: 2026-12-02. Dates are always absolute.
 Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocked on a third party
 
-## Priorities (2026-11-30)
+## Priorities (2026-12-02)
 
-1. The users on 0.4.1: their feedback on the joined export and off-charger transcription, and
-   Parakeet's speed and battery on their phones. (A real day already ran on a user's phone, 2026-11-30.)
+1. The users on 0.5.0: whether the hours of the day, the calendar, the split export and the
+   phone's microphone are what they asked for, and Parakeet's speed and battery on their phones.
+   (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.
 3. Google Drive automatic copy: released in 0.4.0 (2026-12-01); next, see it run on a user's phone with their own account.
 4. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
@@ -45,15 +46,68 @@ in common messaging and storage apps.
 - Audio before transcription, multi-select and whole-day export as one file, transcription off the charger ✅ (2026-11-30, 0.3.0, ADR 0004 follow-up, emulator)
 - Audio player in the conversation screen (the design's scrubber) ✅ (2026-12-01, 0.4.0, emulator)
 - Optional copy to the user's own Google Drive ✅ (2026-12-01, emulator + real Drive; ADR 0001 follow-up)
+- Export cut into parts under 50 MB / 9 h ✅ (2026-12-02, 0.5.0, ADR 0004 follow-up, emulator)
+- A place file beside the export (coordinates + Maps link per conversation) ✅ (2026-12-02, 0.5.0, emulator)
 - ~~A day or a range as `.zip` (ADR 0001)~~ replaced by the joined export (one `.ogg`, one `.txt`, one `.srt`)
 
 ### Phase 3 — Search, polish and delivery 📐
 **Acceptance:** the users use it for a week and the worklog records what they reported.
+- Named hours of the day as a filter, calendar, storage and purge by date, dark mode, recording
+  with the phone's microphone ✅ (2026-12-02, 0.5.0, emulator)
 
 ## Decision register
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-02 — Second user feedback (0.4.1 → 0.5.0)
+
+A user sent eight asks the night of 2026-12-01 (paraphrased; public repo). Each was taken as a
+requirement and built with the product's own patterns, not always in the shape it was asked in.
+
+- **Asked**: named ranges of hours, set in Settings, to list only the conversations of those
+  hours, the same hours every day, plus one range set on the spot. **Done**: up to four named
+  ranges (default «Work» 08:00–17:00 and «Personal» 17:00–22:00), a chip row on Today with «Any
+  time», the ranges and «Other…», and a range that crosses midnight holds both halves of the
+  night. The filter changes what is listed and what the day totals say; search and the calendar
+  still open a conversation the filter hides. Status: done.
+- **Asked**: exports under 50 MB and under 9 h, because his cloud assistant refuses more.
+  **Done**: `Export.parts` cuts a selection into as few parts as possible, always between chunks,
+  named `_1-3`, `_2-3`…, with each part's text trimmed to it (ADR 0004 follow-up). Status: done.
+- **Asked**: a calendar to reach a date, pick days and export from there. **Done**: a month grid
+  from Today's header; a day with audio shows how much, a tap opens it (and leaves the day
+  filtered as «Only 2 Dec»), a long press selects it for export. The days still to come keep
+  their number, dimmed. Status: done.
+- **Asked**: see which dates are kept on the phone and delete by date or by «the three oldest
+  months». **Done**: Settings → «Recordings on this phone»: the span and the weight, «more than
+  1 / 3 / 6 months old», a pair of date pickers, and a dialog that names the days and the amount
+  before deleting audio, text and places together (ADR 0003 follow-up: the app still never
+  deletes anything by itself). Status: done.
+- **Asked**: record with the phone's microphone, so the pendant is not the only way in.
+  **Done**: a card on Today; the same Opus chunks as the pendant, so transcription, export,
+  player and the Drive copy need no change. One source at a time: the pendant pauses while the
+  phone records and comes back when it stops. Status: done.
+- **Asked**: drop the «not off the charger» limit on transcription, or limit it to power-save
+  only. **Done**: off the charger it now stops for two things the user can see — the phone's own
+  battery saver, and a battery under 10 %, which is left to the recording rather than to catching
+  up on text. Status: done.
+- **Asked**: a separate file with each conversation's starting coordinates and a standard Google
+  Maps link, maybe also in the transcript. **Done**: an extra text file in the export, one line
+  per conversation (time, coordinates, accuracy, link), off until the user turns «Save where it
+  was recorded» on. **Not done**: the coordinates are not repeated inside the transcript, which
+  is fed to an assistant as speech; the file travels with it and says the same thing once.
+  Status: done, with that part discarded.
+- **Asked**: dark mode. **Done**: a palette for the dark ground beside proposal A's paper one and
+  a chooser in Settings (like the phone / light / dark). Every pair the screens put together is
+  checked numerically against WCAG AA in `ThemeTest` (4.5:1 text, 3:1 outlines and icons), which
+  is what made the dark accent a lighter aubergine for lines and icons. Status: done.
+- **Decided**: no new ADR for 0.5.0; three follow-ups instead (0001 microphone and places, 0003
+  deletion by the user, 0004 the split export), because none of them changes a decision, they
+  extend one. Status: done.
+- **Noted**: the eight asks are a user's words, not a design. Where the literal shape would have
+  broken the product's own patterns it was adapted and recorded here. Status: agreed.
+- **Proposed**: speaker turns, a launcher icon of our own, and the offline-storage sync are still
+  open from earlier sessions. Status: proposed.
 
 ### 2026-12-01 — Proposal A keeps its layout but changes accent
 - **Decided**: the look stays proposal A's; the teal accent `#0F6B5E` goes, because green, blue

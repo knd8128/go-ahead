@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,8 +44,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,11 +56,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,10 +91,30 @@ import com.liveratti.digausted.ui.PlayerBar
 import com.liveratti.digausted.transcription.TranscribeService
 import com.liveratti.digausted.transcription.TranscriptionHost
 import com.liveratti.digausted.transcription.Untranscribed
+import com.liveratti.digausted.recording.Mic
+import com.liveratti.digausted.recording.MicRecorder
+import com.liveratti.digausted.recording.MicService
+import com.liveratti.digausted.recording.Places
+import com.liveratti.digausted.recording.Purge
+import com.liveratti.digausted.transcription.TimeWindow
+import com.liveratti.digausted.transcription.TimeWindows
+import com.liveratti.digausted.ui.Appearance
+import com.liveratti.digausted.ui.CalendarScreen
+import com.liveratti.digausted.ui.Card
+import com.liveratti.digausted.ui.Chip
+import com.liveratti.digausted.ui.CustomWindowDialog
 import com.liveratti.digausted.ui.GoAheadTheme
 import com.liveratti.digausted.ui.Palette
+import com.liveratti.digausted.ui.PurgeDialog
+import com.liveratti.digausted.ui.SectionLabel
+import com.liveratti.digausted.ui.StorageCard
+import com.liveratti.digausted.ui.SwitchRow
+import com.liveratti.digausted.ui.ThemeChoice
+import com.liveratti.digausted.ui.WindowsCard
+import com.liveratti.digausted.ui.isDark
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import java.util.Calendar
@@ -160,6 +178,37 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Which hours of the day the lists show, and the one the user set from the list itself. */
+    private val windows = mutableStateOf(listOf<TimeWindow>())
+    private val hoursFilter = mutableStateOf<TimeWindow?>(null)
+    private val askingWindow = mutableStateOf(false)
+    /** One day only, picked in the calendar; null is every day. */
+    private val onlyDay = mutableStateOf<String?>(null)
+    private val calendar = mutableStateOf(false)
+    private val theme = mutableStateOf(ThemeChoice.SYSTEM)
+
+    private val mic = mutableStateOf(Mic.State())
+    private val micMessage = mutableStateOf<String?>(null)
+    private val onMic: (Mic.State) -> Unit = { s ->
+        main.post {
+            mic.value = s
+            // What the phone just recorded is a day, a pending amount and weight on disk: the
+            // screen it was started from shows all three, so all three are read again.
+            if (!s.recording) {
+                counts()
+                readTranscripts()
+                readDisk()
+            }
+        }
+    }
+
+    private val savePlaces = mutableStateOf(false)
+    private val placesMessage = mutableStateOf<String?>(null)
+
+    private val onDisk = mutableStateOf(Purge.OnDisk(null, null, 0, 0))
+    private val confirmingPurge = mutableStateOf<Purge.Taken?>(null)
+    private val purgeMessage = mutableStateOf<String?>(null)
+
     private val drive = mutableStateOf(DriveCopy.State())
     private val driveMessage = mutableStateOf<String?>(null)
     private val onDrive: (DriveCopy.State) -> Unit = { s -> main.post { drive.value = s } }
@@ -184,6 +233,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The microphone, asked for the first time «Record with this phone» is tapped. */
+    private val askMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startMic() else micMessage.value = getString(R.string.mic_denied)
+    }
+
+    /** Where it was recorded, asked only when that switch goes on. */
+    private val askPlaces = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        if (answers.values.any { it }) {
+            Places.setEnabled(this, true)
+            savePlaces.value = true
+            placesMessage.value = null
+            PendantService.sync(this)
+        } else {
+            placesMessage.value = getString(R.string.places_denied)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -195,8 +261,20 @@ class MainActivity : ComponentActivity() {
         transcription = TranscriptionHost.of(this)
         ChargingJob.schedule(this)
         anyTime.value = ChargingJob.anyTime(this)
+        theme.value = Appearance.choice(this)
+        windows.value = TimeWindows.windows(this)
+        savePlaces.value = Places.enabled(this)
         read()
-        setContent { GoAheadTheme { App() } }
+        setContent {
+            val dark = isDark(theme.value)
+            androidx.compose.runtime.SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            GoAheadTheme(dark) { App() }
+        }
     }
 
     override fun onResume() {
@@ -214,8 +292,14 @@ class MainActivity : ComponentActivity() {
         DriveCopy.listen(onDrive)
         drive.value = DriveCopy.state(this)
         DriveJob.schedule(this)
+        Mic.listen(onMic)
+        mic.value = Mic.state
+        // A process killed mid-recording would have left the pendant paused: put it back.
+        if (!Mic.state.recording) Mic.restorePendant(this)
+        savePlaces.value = Places.enabled(this)
         read()
         readTranscripts()
+        readDisk()
         PendantService.sync(this)
     }
 
@@ -223,6 +307,7 @@ class MainActivity : ComponentActivity() {
         host.onStatus = null
         transcription.unlisten(onTranscription)
         DriveCopy.unlisten(onDrive)
+        Mic.unlisten(onMic)
         super.onPause()
     }
 
@@ -259,17 +344,33 @@ class MainActivity : ComponentActivity() {
         val durationMs get() = endMs - startMs
     }
 
-    /** A day's rows, newest first. */
-    private fun items(day: String): List<Item> =
+    /** A day's rows, newest first, whatever the hours filter says. */
+    private fun rows(day: String): List<Item> =
         (conversations.value[day].orEmpty().map { Item(day, it.startMs, it.endMs, it) } +
             untranscribed.value[day].orEmpty().map { Item(day, it.startMs, it.endMs, null) })
             .sortedByDescending { it.startMs }
 
+    /** A day's rows the hours filter lets through ([TimeWindow]); all of them when there is none. */
+    private fun items(day: String): List<Item> {
+        val hours = hoursFilter.value ?: return rows(day)
+        val zone = ZoneId.systemDefault()
+        return rows(day).filter { hours.overlaps(it.startMs, it.endMs, zone) }
+    }
+
+    /** The days listed on Today: the last two weeks, or the one picked in the calendar. */
+    private fun shownDays(): List<Pair<String, Long>> {
+        val only = onlyDay.value
+        if (only != null) return days.value.filter { it.first == only }
+        return days.value.take(14)
+    }
+
+    // A conversation opens from Today, from Search and from the calendar, so it is found
+    // among every row of its day and not only among the ones a filter is letting through.
     private fun item(key: Pair<String, Long>?): Item? =
-        key?.let { (day, start) -> items(day).firstOrNull { it.startMs == start } }
+        key?.let { (day, start) -> rows(day).firstOrNull { it.startMs == start } }
 
     private fun selectedItems(): List<Item> =
-        days.value.flatMap { (day, _) -> items(day) }.filter { isPicked(it) }.sortedBy { it.startMs }
+        days.value.flatMap { (day, _) -> rows(day) }.filter { isPicked(it) }.sortedBy { it.startMs }
 
     private fun isPicked(item: Item): Boolean =
         selected.value.any { it.first < item.endMs && it.last > item.startMs }
@@ -308,18 +409,55 @@ class MainActivity : ComponentActivity() {
             val base = if (single != null) Export.baseName(single, zone)
                 else Export.baseName(items.minOf { it.startMs }, items.maxOf { it.endMs }, zone)
             val dir = exportDir()
-            if (audio) {
-                val file = File(dir, "$base.ogg")
-                file.outputStream().buffered().use { Export.joinOgg(groups, it) }
-                main.post { share(listOf(file), "audio/ogg") }
+            // One file unless it would pass what the user's assistant reads (50 MB, 9 h).
+            val parts = Export.parts(groups)
+            val said = items.mapNotNull { it.conversation }
+            val files = mutableListOf<File>()
+            parts.forEachIndexed { i, part ->
+                val name = if (parts.size == 1) base else base + getString(R.string.export_part_suffix, i + 1, parts.size)
+                if (audio) {
+                    files += File(dir, "$name.ogg").apply { outputStream().buffered().use { Export.joinOgg(part, it) } }
+                } else {
+                    val heard = Export.said(said, part)
+                    val joined = Export.layout(part)
+                    files += File(dir, "$name.txt").apply { writeText(Export.txt(heard, zone)) }
+                    files += File(dir, "$name.srt").apply { writeText(Export.srt(heard, joined)) }
+                }
+            }
+            placesText(items, zone)?.let { text ->
+                files += File(dir, base + getString(R.string.places_file_suffix) + ".txt").apply { writeText(text) }
+            }
+            val type = when {
+                files.size > 1 && files.any { it.name.endsWith(".ogg") } && files.any { it.name.endsWith(".txt") } -> "*/*"
+                audio -> "audio/ogg"
+                else -> "text/*"
+            }
+            main.post { share(files, type) }
+        }
+    }
+
+    /**
+     * Where each exported piece started, as its own file: coordinates and a Google Maps link,
+     * which is what the user asked to be able to hand over beside the audio without the text.
+     * Null when the user never turned it on, or when no fix is near any of these pieces.
+     */
+    private fun placesText(items: List<Item>, zone: ZoneId): String? {
+        if (!Places.enabled(this)) return null
+        val log = Places.of(this).log
+        val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(zone)
+        var known = 0
+        val lines = items.sortedBy { it.startMs }.map { item ->
+            val at = stamp.format(java.time.Instant.ofEpochMilli(item.startMs))
+            val place = log.nearest(item.startMs)
+            if (place == null) {
+                getString(R.string.places_unknown, at)
             } else {
-                val said = items.mapNotNull { it.conversation }
-                val joined = Export.layout(groups)
-                val txt = File(dir, "$base.txt").apply { writeText(Export.txt(said, zone)) }
-                val srt = File(dir, "$base.srt").apply { writeText(Export.srt(said, joined)) }
-                main.post { share(listOf(txt, srt), "text/*") }
+                known++
+                getString(R.string.places_line, at, place.coordinates(), Math.round(place.metres), place.mapsLink())
             }
         }
+        if (known == 0) return null
+        return getString(R.string.places_file_title) + "\n\n" + lines.joinToString("\n") + "\n"
     }
 
     /**
@@ -385,6 +523,98 @@ class MainActivity : ComponentActivity() {
         DriveCopy.turnOn(this)
     }
 
+    // -- the phone's own microphone --------------------------------------------------------
+
+    /** «Record with this phone»: asks for the microphone the first time, then records. */
+    private fun flipMic(on: Boolean) {
+        micMessage.value = null
+        if (!on) {
+            MicService.stop(this)
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            askMicrophone.launch(android.Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        startMic()
+    }
+
+    private fun startMic() {
+        if (!MicRecorder.encoderAvailable()) {
+            micMessage.value = getString(R.string.mic_failed)
+            return
+        }
+        MicService.start(this)
+    }
+
+    // -- where it was recorded --------------------------------------------------------------
+
+    private fun flipPlaces(on: Boolean) {
+        placesMessage.value = null
+        if (!on) {
+            Places.setEnabled(this, false)
+            savePlaces.value = false
+            PendantService.sync(this)
+            return
+        }
+        if (!Places.granted(this)) {
+            askPlaces.launch(Places.PERMISSIONS.toTypedArray())
+            return
+        }
+        Places.setEnabled(this, true)
+        savePlaces.value = true
+        PendantService.sync(this)
+    }
+
+    // -- what is on the phone, and letting go of it ------------------------------------------
+
+    private fun readDisk() {
+        io.execute {
+            val summary = synchronized(host.store) { Purge.onDisk(host.store) }
+            main.post { onDisk.value = summary }
+        }
+    }
+
+    private fun askPurgeOlderThan(months: Int) =
+        askPurge { days -> Purge.before(days, LocalDate.now().minusMonths(months.toLong())) }
+
+    private fun askPurgeBetween(from: LocalDate, to: LocalDate) =
+        askPurge { days -> Purge.between(days, from, to) }
+
+    /** Weighs what those dates hold and asks; nothing is deleted before the dialog answers. */
+    private fun askPurge(pick: (List<String>) -> List<String>) {
+        purgeMessage.value = null
+        io.execute {
+            val taken = synchronized(host.store) {
+                Purge.weigh(pick((host.store.days() + transcription.transcripts.days()).distinct()), host.store)
+            }
+            main.post {
+                if (taken.days.isEmpty()) purgeMessage.value = getString(R.string.storage_nothing_there)
+                else confirmingPurge.value = taken
+            }
+        }
+    }
+
+    private fun purge(taken: Purge.Taken) {
+        confirmingPurge.value = null
+        // A run holding one of these days would keep writing a transcript for audio that is gone.
+        transcription.cancel()
+        stopSelecting()
+        io.execute {
+            val gone = synchronized(host.store) { Purge.delete(taken.days, host.store, transcription.transcripts) }
+            val places = Places.of(this).log
+            gone.days.forEach { places.deleteDay(it) }
+            main.post {
+                purgeMessage.value = if (gone.days.size == 1) getString(R.string.storage_deleted_one, Purge.size(gone.bytes))
+                else getString(R.string.storage_deleted, gone.days.size, Purge.size(gone.bytes))
+                if (onlyDay.value in gone.days) onlyDay.value = null
+                counts()
+                readTranscripts()
+                readDisk()
+            }
+        }
+    }
+
     private fun read() {
         enabled.value = host.settings.enabled
         holdMutes.value = host.settings.holdMutes
@@ -446,6 +676,28 @@ class MainActivity : ComponentActivity() {
             ConversationScreen(open)
             return
         }
+        if (calendar.value) {
+            BackHandler { calendar.value = false }
+            CalendarScreen(
+                recorded = days.value.toMap(),
+                duration = { ms -> duration(ms) },
+                onBack = { calendar.value = false },
+                onOpen = { day ->
+                    onlyDay.value = day
+                    calendar.value = false
+                },
+                onSelect = { day ->
+                    val list = items(day)
+                    if (list.isNotEmpty()) {
+                        selecting.value = true
+                        list.filter { !isPicked(it) }.forEach { toggle(it) }
+                    }
+                    onlyDay.value = day
+                    calendar.value = false
+                },
+            )
+            return
+        }
         if (selecting.value) BackHandler { stopSelecting() }
         Scaffold(
             containerColor = Palette.Paper,
@@ -476,6 +728,21 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (confirmingForget.value) ForgetDialog()
+        confirmingPurge.value?.let { taken ->
+            PurgeDialog(taken, { day -> shortDate(day) }, onCancel = { confirmingPurge.value = null }, onDelete = { purge(taken) })
+        }
+        if (askingWindow.value) {
+            val custom = stringResource(R.string.window_custom_name)
+            CustomWindowDialog(
+                start = hoursFilter.value ?: TimeWindow(stringResource(R.string.window_custom_name), 9 * 60, 18 * 60),
+                onDismiss = { askingWindow.value = false },
+                onPick = { picked ->
+                    // It starts from whatever range was chosen, but it is not that range.
+                    hoursFilter.value = picked.copy(name = custom)
+                    askingWindow.value = false
+                },
+            )
+        }
     }
 
     @Composable
@@ -495,11 +762,22 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Today() {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineLarge)
-            Text(longDate(System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineLarge)
+                Text(longDate(System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+            IconButton(onClick = { calendar.value = true }) {
+                Icon(
+                    painterResource(R.drawable.ic_calendar),
+                    contentDescription = stringResource(R.string.calendar),
+                    tint = Palette.AccentLine,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
         StatusCard(status.value)
+        MicCard()
         message.value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Error) }
         status.value.codecRefusal?.let {
             Text(stringResource(it.message, it.codec, Omi.OPUS_20MS), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
@@ -517,14 +795,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        HoursRow()
+        onlyDay.value?.let { day ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.only_day, dayLabel(day)), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onlyDay.value = null }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.every_day), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                }
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (days.value.isEmpty()) {
                 Card { Text(stringResource(R.string.no_audio_yet), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
             }
-            for ((day, ms) in days.value.take(14)) {
+            for ((day, ms) in shownDays()) {
                 val list = items(day)
+                // With an hours filter on, the day's amount is what the filter is showing.
+                val shown = if (hoursFilter.value == null) ms else list.sumOf { it.durationMs }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${dayLabel(day)} · ${duration(ms)}", style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.weight(1f))
+                    Text("${dayLabel(day)} · ${duration(shown)}", style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.weight(1f))
                     if (selecting.value && list.isNotEmpty()) {
                         val all = list.all { isPicked(it) }
                         TextButton(onClick = { list.filter { isPicked(it) == all }.forEach { toggle(it) } }, contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -534,12 +823,86 @@ class MainActivity : ComponentActivity() {
                 }
                 for (i in list) ItemRow(i)
                 if (list.isEmpty()) {
-                    Card { Text(stringResource(R.string.no_speech_day), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
+                    Card {
+                        Text(
+                            stringResource(if (hoursFilter.value != null) R.string.window_nothing else R.string.no_speech_day),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Palette.Meta,
+                        )
+                    }
                 }
             }
         }
         if (dropped.value > 0) {
             Text(stringResource(R.string.dropped_fragments, dropped.value), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
+        }
+    }
+
+    /** The hours of the day, as chips: «Any time», the user's own, and one set right here. */
+    @Composable
+    private fun HoursRow() {
+        val chosen = hoursFilter.value
+        val kept = windows.value
+        if (kept.isEmpty() && chosen == null) return
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Chip(selected = chosen == null, onClick = { hoursFilter.value = null }, label = stringResource(R.string.window_any))
+            for (w in kept) {
+                Chip(
+                    selected = chosen?.name == w.name && chosen.fromMinute == w.fromMinute && chosen.toMinute == w.toMinute,
+                    onClick = { hoursFilter.value = if (chosen == w) null else w },
+                    label = w.name,
+                )
+            }
+            // A range the user set here and now, which is not one of the kept ones.
+            val own = chosen?.takeIf { one -> kept.none { it == one } }
+            Chip(
+                selected = own != null,
+                onClick = { askingWindow.value = true },
+                label = own?.let { "${it.name} ${it.label()}" } ?: stringResource(R.string.window_custom),
+            )
+        }
+    }
+
+    /** This phone's microphone: the second way in, for when the pendant is not being worn. */
+    @Composable
+    private fun MicCard() {
+        val m = mic.value
+        Card {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        stringResource(if (m.recording) R.string.mic_recording else R.string.mic_record),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Palette.Ink,
+                    )
+                    if (m.recording) {
+                        Text(elapsed(m.heardMs), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                if (m.recording) {
+                    Button(
+                        onClick = { flipMic(false) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
+                        modifier = Modifier.height(40.dp),
+                    ) { Text(stringResource(R.string.mic_stop), style = MaterialTheme.typography.labelLarge) }
+                } else {
+                    OutlinedButton(
+                        onClick = { flipMic(true) },
+                        border = BorderStroke(1.dp, Palette.AccentLine),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.AccentDark),
+                        modifier = Modifier.height(40.dp),
+                    ) { Text(stringResource(R.string.action_turn_on), style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+            if (!m.recording) {
+                Text(stringResource(R.string.mic_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+            micMessage.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
+            if (m.failed) Text(stringResource(R.string.mic_failed), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
         }
     }
 
@@ -581,7 +944,7 @@ class MainActivity : ComponentActivity() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = if (listening) Color.White else Palette.Accent, modifier = Modifier.size(28.dp))
+            Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = if (listening) Color.White else Palette.AccentLine, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
                 detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = meta) }
@@ -599,7 +962,7 @@ class MainActivity : ComponentActivity() {
                 ) { Text(stringResource(R.string.resume_recording), style = MaterialTheme.typography.labelLarge) }
                 else -> OutlinedButton(
                     onClick = { flip(false) },
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (listening) Color.White else Palette.Accent),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (listening) Color.White else Palette.AccentLine),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = if (listening) Color.White else Palette.AccentDark),
                     modifier = Modifier.height(40.dp),
                 ) { Text(stringResource(R.string.action_pause), style = MaterialTheme.typography.labelLarge) }
@@ -650,9 +1013,9 @@ class MainActivity : ComponentActivity() {
     private fun Progress(fraction: Float?) {
         val mod = Modifier.fillMaxWidth().height(6.dp)
         if (fraction == null) {
-            LinearProgressIndicator(modifier = mod, color = Palette.Accent, trackColor = Palette.AccentSoft)
+            LinearProgressIndicator(modifier = mod, color = Palette.AccentLine, trackColor = Palette.AccentSoft)
         } else {
-            LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = mod, color = Palette.Accent, trackColor = Palette.AccentSoft)
+            LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = mod, color = Palette.AccentLine, trackColor = Palette.AccentSoft)
         }
     }
 
@@ -673,7 +1036,7 @@ class MainActivity : ComponentActivity() {
             Modifier
                 .fillMaxWidth()
                 .background(if (picked) Palette.AccentSoft else Palette.Card, RoundedCornerShape(14.dp))
-                .then(if (picked) Modifier.border(BorderStroke(1.5.dp, Palette.Accent), RoundedCornerShape(14.dp)) else Modifier)
+                .then(if (picked) Modifier.border(BorderStroke(1.5.dp, Palette.AccentLine), RoundedCornerShape(14.dp)) else Modifier)
                 .combinedClickable(
                     onClick = { if (selectable && selecting.value) toggle(item) else opened.value = item.key },
                     onLongClick = if (selectable) ({ selecting.value = true; toggle(item) }) else null,
@@ -839,27 +1202,12 @@ class MainActivity : ComponentActivity() {
                 focusedContainerColor = Palette.Card,
                 unfocusedContainerColor = Palette.Card,
                 unfocusedBorderColor = Palette.Track,
-                focusedBorderColor = Palette.Accent,
+                focusedBorderColor = Palette.AccentLine,
             ),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(R.string.range_week, R.string.range_month, R.string.range_all).forEachIndexed { i, label ->
-                FilterChip(
-                    selected = range == i,
-                    onClick = { range = i },
-                    label = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = Palette.Card,
-                        selectedContainerColor = Palette.AccentSoft,
-                        labelColor = Palette.Ink,
-                        selectedLabelColor = Palette.Ink,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true, selected = range == i,
-                        borderColor = Palette.Track, selectedBorderColor = Palette.AccentSoft,
-                    ),
-                )
+                Chip(selected = range == i, onClick = { range = i }, label = stringResource(label))
             }
         }
         val all = conversations.value
@@ -891,6 +1239,8 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Settings() {
+        // What is on disk changes while the user is elsewhere in the app.
+        LaunchedEffect(Unit) { readDisk() }
         Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineLarge)
         SectionLabel(stringResource(R.string.tab_pendant))
         Card {
@@ -909,29 +1259,13 @@ class MainActivity : ComponentActivity() {
             Text(stringResource(R.string.mute_for), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (minutes in Mute.CAPS) {
-                    FilterChip(
+                    Chip(
                         selected = cap.value == minutes,
                         onClick = {
                             host.settings.muteCapMinutes = minutes
                             cap.value = minutes
                         },
-                        label = {
-                            Text(
-                                if (minutes < 60) stringResource(R.string.duration_minutes, minutes) else stringResource(R.string.cap_hours, minutes / 60),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Palette.Card,
-                            selectedContainerColor = Palette.AccentSoft,
-                            labelColor = Palette.Ink,
-                            selectedLabelColor = Palette.Ink,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true, selected = cap.value == minutes,
-                            borderColor = Palette.Track, selectedBorderColor = Palette.AccentSoft,
-                        ),
+                        label = if (minutes < 60) stringResource(R.string.duration_minutes, minutes) else stringResource(R.string.cap_hours, minutes / 60),
                     )
                 }
             }
@@ -946,8 +1280,54 @@ class MainActivity : ComponentActivity() {
             Text(stringResource(R.string.transcribe_any_time_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
         }
 
+        SectionLabel(stringResource(R.string.windows_section))
+        WindowsCard(windows.value) { changed ->
+            windows.value = changed
+            TimeWindows.save(this@MainActivity, changed)
+            // The chip that was filtering may have just been edited or removed.
+            if (hoursFilter.value != null && changed.none { it == hoursFilter.value }) hoursFilter.value = null
+        }
+
+        SectionLabel(stringResource(R.string.places_section))
+        Card {
+            SwitchRow(stringResource(R.string.places_copy), savePlaces.value) { flipPlaces(it) }
+            Text(stringResource(R.string.places_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            placesMessage.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
+        }
+
         SectionLabel(stringResource(R.string.drive_section))
         DriveCard()
+
+        SectionLabel(stringResource(R.string.storage_section))
+        StorageCard(
+            onDisk = onDisk.value,
+            date = { day -> shortDate(day) },
+            onOlderThan = { months -> askPurgeOlderThan(months) },
+            onRange = { from, to -> askPurgeBetween(from, to) },
+            message = purgeMessage.value,
+        )
+
+        SectionLabel(stringResource(R.string.appearance_section))
+        Card {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (choice in ThemeChoice.entries) {
+                    Chip(
+                        selected = theme.value == choice,
+                        onClick = {
+                            Appearance.setChoice(this@MainActivity, choice)
+                            theme.value = choice
+                        },
+                        label = stringResource(
+                            when (choice) {
+                                ThemeChoice.SYSTEM -> R.string.theme_system
+                                ThemeChoice.LIGHT -> R.string.theme_light
+                                ThemeChoice.DARK -> R.string.theme_dark
+                            },
+                        ),
+                    )
+                }
+            }
+        }
 
         pinned.value?.let { which ->
             Card {
@@ -1016,42 +1396,6 @@ class MainActivity : ComponentActivity() {
 
     // -- parts ---------------------------------------------------------------------------
 
-    @Composable
-    private fun Card(content: @Composable ColumnScope.() -> Unit) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(Palette.Card, RoundedCornerShape(14.dp))
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
-
-    @Composable
-    private fun SectionLabel(text: String) {
-        Text(text.uppercase(Locale.getDefault()), style = MaterialTheme.typography.labelSmall, color = Palette.Meta, modifier = Modifier.padding(top = 4.dp))
-    }
-
-    @Composable
-    private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = Palette.Ink, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
-            Switch(
-                checked = on,
-                onCheckedChange = onChange,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = Palette.Accent,
-                    checkedThumbColor = Color.White,
-                    uncheckedTrackColor = Palette.Track,
-                    uncheckedThumbColor = Palette.Meta,
-                    uncheckedBorderColor = Palette.Track,
-                ),
-            )
-        }
-    }
-
     // -- formatting ----------------------------------------------------------------------
 
     /** «sábado 29 de noviembre» / «Saturday, November 29», in the phone's language. */
@@ -1061,6 +1405,17 @@ class MainActivity : ComponentActivity() {
         return SimpleDateFormat(pattern, locale).format(Date(ms)).replace(",", "").let {
             if (locale.language == "en") it else it.lowercase(locale)
         }
+    }
+
+    /**
+     * A store day (yyyy-MM-dd) as a short date with its year: «2 dic 2026». For spans, where
+     * «From Today to Today» is both wrong and useless.
+     */
+    private fun shortDate(day: String): String {
+        val parsed = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(day) }.getOrNull() ?: return day
+        val locale = Locale.getDefault()
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "dMMMy")
+        return SimpleDateFormat(pattern, locale).format(parsed).replace(",", "")
     }
 
     /** A store day (yyyy-MM-dd) as «Today», «Yesterday» or its long date. */

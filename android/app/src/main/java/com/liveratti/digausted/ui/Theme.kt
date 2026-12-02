@@ -1,9 +1,15 @@
 package com.liveratti.digausted.ui
 
+import android.content.Context
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -16,23 +22,93 @@ import androidx.compose.ui.unit.sp
 import com.liveratti.digausted.R
 
 /**
- * The look of design proposal A: warm paper, white cards, one deep green accent, Inter for text
- * and Space Grotesk for screen titles. Light only: the proposal was drawn and approved on paper,
- * and a dark variant is a design decision of its own, not a colour inversion.
+ * The look of design proposal A in two grounds: warm paper with white cards, and the same
+ * layout on near-black with raised cards. One aubergine accent in both, lightened on the dark
+ * ground so text and outlines keep their contrast (`ThemeTest` checks every pair).
+ *
+ * The call sites read [Palette], which is the set of the ground in force, so a screen never
+ * decides the ground itself.
  */
-object Palette {
-    val Paper = Color(0xFFF6F5F2)
-    val Card = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF17181A)
-    val Meta = Color(0xFF5F6368)
-    val Muted = Color(0xFF3C4043)
-    val Accent = Color(0xFF5B2B66)
-    val AccentDark = Color(0xFF42204A)
-    val AccentSoft = Color(0xFFEADCEE)
-    val OnAccentMeta = Color(0xFFE3D3E8)
-    val Track = Color(0xFFE2E0DA)
-    val NavBar = Color(0xFFEDEBE6)
-    val Error = Color(0xFFB3261E)
+class Shades(
+    val Paper: Color,
+    val Card: Color,
+    val Ink: Color,
+    val Meta: Color,
+    val Muted: Color,
+    val Accent: Color,
+    /** The accent as an icon, an outline or a progress bar on [Paper] or [Card]. */
+    val AccentLine: Color,
+    /** Ink on [AccentSoft], and the accent as a label on [Paper]. */
+    val AccentDark: Color,
+    val AccentSoft: Color,
+    /** Meta text on an [Accent] fill. */
+    val OnAccentMeta: Color,
+    val Track: Color,
+    val NavBar: Color,
+    val Error: Color,
+    val dark: Boolean,
+)
+
+val LightShades = Shades(
+    Paper = Color(0xFFF6F5F2),
+    Card = Color(0xFFFFFFFF),
+    Ink = Color(0xFF17181A),
+    Meta = Color(0xFF5F6368),
+    Muted = Color(0xFF3C4043),
+    Accent = Color(0xFF5B2B66),
+    AccentLine = Color(0xFF5B2B66),
+    AccentDark = Color(0xFF42204A),
+    AccentSoft = Color(0xFFEADCEE),
+    OnAccentMeta = Color(0xFFE3D3E8),
+    Track = Color(0xFFE2E0DA),
+    NavBar = Color(0xFFEDEBE6),
+    Error = Color(0xFFB3261E),
+    dark = false,
+)
+
+/**
+ * The dark ground (2026-12-02). Not an inversion: the paper's warmth becomes a near-black with
+ * a hint of the accent's violet, the cards are raised one step, and the accent is lightened
+ * (`#7A4287` as a fill that still carries white text, `#B183BE` for outlines and icons,
+ * `#E6CDEC` as a label on the ground).
+ */
+val DarkShades = Shades(
+    Paper = Color(0xFF131215),
+    Card = Color(0xFF1D1B20),
+    Ink = Color(0xFFF1EEEA),
+    Meta = Color(0xFFA9A3AC),
+    Muted = Color(0xFFCCC6CF),
+    Accent = Color(0xFF7A4287),
+    AccentLine = Color(0xFFB183BE),
+    AccentDark = Color(0xFFE6CDEC),
+    AccentSoft = Color(0xFF3A2240),
+    OnAccentMeta = Color(0xFFE2CBE8),
+    Track = Color(0xFF3A363D),
+    NavBar = Color(0xFF1A181D),
+    Error = Color(0xFFF2B8B5),
+    dark = true,
+)
+
+private val LocalShades = staticCompositionLocalOf { LightShades }
+
+/** The ground in force. */
+val Palette: Shades
+    @Composable @ReadOnlyComposable get() = LocalShades.current
+
+/** What the user chose in Settings; [SYSTEM] follows the phone. */
+enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+object Appearance {
+    private const val PREFS = "appearance"
+    private const val KEY = "theme"
+
+    fun choice(context: Context): ThemeChoice =
+        runCatching { ThemeChoice.valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: "") }
+            .getOrDefault(ThemeChoice.SYSTEM)
+
+    fun setChoice(context: Context, choice: ThemeChoice) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, choice.name).apply()
+    }
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -46,8 +122,8 @@ private fun grotesk(weight: Int) =
 val Inter = FontFamily(inter(400), inter(500), inter(600))
 val SpaceGrotesk = FontFamily(grotesk(500), grotesk(600))
 
-private val type = Typography(
-    headlineLarge = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp, color = Palette.Ink),
+private fun typography(s: Shades) = Typography(
+    headlineLarge = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp, color = s.Ink),
     titleMedium = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
     titleSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp),
@@ -58,25 +134,56 @@ private val type = Typography(
     labelSmall = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.06.em),
 )
 
-private val colors = lightColorScheme(
-    primary = Palette.Accent,
-    onPrimary = Color.White,
-    primaryContainer = Palette.AccentSoft,
-    onPrimaryContainer = Palette.AccentDark,
-    secondaryContainer = Palette.AccentSoft,
-    onSecondaryContainer = Palette.AccentDark,
-    background = Palette.Paper,
-    onBackground = Palette.Ink,
-    surface = Palette.Paper,
-    onSurface = Palette.Ink,
-    surfaceVariant = Palette.Track,
-    onSurfaceVariant = Palette.Meta,
-    surfaceContainer = Palette.NavBar,
-    outline = Palette.Track,
-    error = Palette.Error,
-)
+private fun scheme(s: Shades) = if (s.dark) {
+    darkColorScheme(
+        primary = s.Accent,
+        onPrimary = Color.White,
+        primaryContainer = s.AccentSoft,
+        onPrimaryContainer = s.AccentDark,
+        secondaryContainer = s.AccentSoft,
+        onSecondaryContainer = s.AccentDark,
+        background = s.Paper,
+        onBackground = s.Ink,
+        surface = s.Paper,
+        onSurface = s.Ink,
+        surfaceVariant = s.Track,
+        onSurfaceVariant = s.Meta,
+        surfaceContainer = s.NavBar,
+        outline = s.Track,
+        error = s.Error,
+    )
+} else {
+    lightColorScheme(
+        primary = s.Accent,
+        onPrimary = Color.White,
+        primaryContainer = s.AccentSoft,
+        onPrimaryContainer = s.AccentDark,
+        secondaryContainer = s.AccentSoft,
+        onSecondaryContainer = s.AccentDark,
+        background = s.Paper,
+        onBackground = s.Ink,
+        surface = s.Paper,
+        onSurface = s.Ink,
+        surfaceVariant = s.Track,
+        onSurfaceVariant = s.Meta,
+        surfaceContainer = s.NavBar,
+        outline = s.Track,
+        error = s.Error,
+    )
+}
+
+/** True when [choice] asks for the dark ground, or follows a phone that is in dark mode. */
+@Composable
+fun isDark(choice: ThemeChoice): Boolean = when (choice) {
+    ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+    ThemeChoice.LIGHT -> false
+    ThemeChoice.DARK -> true
+}
 
 @Composable
-fun GoAheadTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = type, content = content)
+fun GoAheadTheme(dark: Boolean = false, content: @Composable () -> Unit) {
+    val shades = if (dark) DarkShades else LightShades
+    CompositionLocalProvider(LocalShades provides shades) {
+        MaterialTheme(colorScheme = scheme(shades), typography = typography(shades), content = content)
+    }
 }

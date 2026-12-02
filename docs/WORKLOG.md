@@ -3,6 +3,62 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-02 — 0.5.0: the second round of user feedback, eight asks
+
+**Done** — Ask: a user asked for eight things the night before; build them and send both users a
+new version. All eight are in 0.5.0 (versionCode 6), each built with the product's own patterns
+rather than in the literal shape it was asked in (see the roadmap entry of the same date for the
+ask-by-ask record).
+- **Hours of the day** (`transcription/TimeWindows.kt`, `ui/Windows.kt`): up to four named ranges
+  in Settings, defaults «Work» 08:00–17:00 and «Personal» 17:00–22:00, a chip row on Today plus
+  one range set on the spot; a range across midnight holds both halves of the night. The filter
+  changes the list and the day totals, never what search or the calendar can open.
+- **Export cut into parts** (`Export.parts`, `Export.said`): as few parts as possible under 50 MB
+  and 9 h, always cut between chunks, `_1-3` naming, each part's text trimmed to it.
+- **Calendar** (`ui/Calendar.kt`): a month grid from Today's header, the amount on each day with
+  audio, tap to open, long press to select; days still to come keep their number, dimmed.
+- **What is on the phone, and letting go of it** (`recording/Purge.kt`, `ui/Storage.kt`): the
+  span and the weight, «more than 1 / 3 / 6 months old», two date pickers, and a dialog before
+  audio, text and places of those days go.
+- **The phone's own microphone** (`recording/MicRecorder.kt`, `MicService.kt`): the same 20 ms
+  Opus packets and chunk files as the pendant, so nothing downstream changed; the pendant pauses
+  while it records and comes back when it stops, with the paused flag on disk.
+- **Transcription off the charger**: stops only for the phone's battery saver or a battery under
+  10 % (`ChargingJob.mayRun`).
+- **Where it was recorded** (`recording/Places.kt`): off by default; a fix when audio starts
+  after 3 min of silence and at most every 10 min, and an extra text file in the export with the
+  time, coordinates, accuracy and a Maps link per conversation.
+- **Dark mode** (`ui/Theme.kt`): a `Shades` per ground behind a CompositionLocal, so the 97
+  existing `Palette.X` uses became theme-aware without an edit; chooser in Settings.
+112 JVM tests green (was 80), including the new `ExportPartsTest`, `WindowsTest`, `StorageTest`
+and `ThemeTest`, which checks every colour pair of both palettes against WCAG AA numerically.
+Verified on the emulator (API 36.1, app locale es-MX, dark ground): the microphone records
+(`c2.android.opus.encoder`, chunk lands, stop flushes, pendant pause/restore), the hour chips
+filter and the custom one is set from a time picker, the calendar lists December and opens a day,
+an export of two conversations came out as one `.ogg` plus the places file (two lines with
+coordinates and Maps links), and the purge deleted audio, transcript and places for the chosen
+dates. GitHub pre-release `v0.5.0` (731 MB, download checked); the link sent to both users.
+**Decided** — Roadmap 2026-12-02 «Second user feedback (0.4.1 → 0.5.0)».
+- Claude: no new ADR; three follow-ups (0001 microphone and places, 0003 deletion by the user,
+  0004 the split export), because none of them changes a decision.
+- Claude: `PendantLinkTest`'s «no location in the manifest» assertion was replaced, not deleted:
+  the pendant's scan keeps `neverForLocation` and a new guard checks the pendant's own code never
+  touches location, while `RecordingTest` walls location to `Places.kt` and the microphone to
+  `MicRecorder.kt`, the same way network code is walled to `DriveApi.kt`.
+- Claude: the coordinates are not repeated inside the transcript (the user left it open); the
+  file travels with the export and says it once.
+**Pending** — The users' word on 0.5.0. A launcher icon of our own. Speaker turns. The pendant's
+offline-storage sync.
+**Blocked** — Nothing.
+**Notes** — Not verified on a real phone or with a real pendant; the microphone was recorded on
+the emulator, which feeds silence. Same signing key as 0.4.x, so it installs over it and the
+Drive client keeps working. Fixes found by looking at the running app, not by the tests: «1 días»
+and «más de 1 meses» (plurals), «Del Hoy al Hoy» (a span now reads «Solo el 2 dic 2026»), «0 MB»
+for a first day (now kilobytes), a blank calendar grid for the rest of the month, the custom hour
+range inheriting the name of the range it started from, and a settings screen that showed a stale
+weight after a recording. Emulator app uninstalled and emulator closed afterwards.
+External: GitHub release `v0.5.0` on the public repo.
+
 ## 2026-12-01 — 0.4.1: aubergine accent
 
 **Done** — Ask: keep proposal A but with an accent no other product of the maintainer uses. Three

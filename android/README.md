@@ -3,7 +3,10 @@
 The Omi pendant's BLE link (ported from an earlier, unpublished Android client, uploads removed),
 the local record (ADR 0003), and transcription on the phone with export (ADR 0004). Tabs Today /
 Search / Settings; a conversation opens with its text and «Export audio» / «Export text»; audio
-not transcribed yet is listed too, and several rows or a whole day export as one file.
+not transcribed yet is listed too, and several rows or a whole day export as one file, cut into
+parts when it would pass 50 MB or 9 h. Today also carries the phone's own microphone, a filter by
+named hours of the day and a calendar; Settings carries those hours, the places switch, what is
+kept on the phone (and letting go of it by date) and light / dark.
 
 Two things are not in git and must be fetched once:
 
@@ -21,7 +24,10 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
   (link ledger, mute, absences), `Recovery.kt` (GATT op queue, discovery watchdog, reconnect
   backoff); `PendantBridge.kt` drives the link; `PendantService.kt` is the
   `connectedDevice` foreground service; `PendantHost.kt` owns the bridge.
-- `recording/` — `OggOpus.kt` (RFC 7845 writer), `AudioStore.kt` (durable chunks, `ends.log`).
+- `recording/` — `OggOpus.kt` (RFC 7845 writer), `AudioStore.kt` (durable chunks, `ends.log`),
+  `MicRecorder.kt` + `MicService.kt` (the phone's own microphone, same chunks as the pendant;
+  the pendant pauses while it runs), `Places.kt` (where a recording started, off by default),
+  `Purge.kt` (what is on disk, and the deletion the user asks for by date).
 - `transcription/` (ADR 0004) — `Transcriber.kt` (runs, cursor, open tail), `TranscriptStore.kt`
   (per-day segment log), `Conversations.kt` (split rule, search), `Export.kt` (joined Ogg, `.txt`,
   `.srt`), `OpusDecoder.kt` + `Resampler.kt`, `Parakeet.kt` (sherpa-onnx), `ModelFiles.kt`,
@@ -32,7 +38,10 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
   `DriveCopy.kt` (authorization with `AuthorizationClient`, settings, `DriveJob`). The OAuth
   client is tied to the signing key's SHA-1: a build signed with another key gets «Could not
   connect to Google Drive».
+- `ui/` — `Theme.kt` (proposal A on paper and on the dark ground, one `Shades` per ground),
+  `Parts.kt` (card, chip, switch row), `Player.kt`, `Calendar.kt`, `Windows.kt`, `Storage.kt`.
 - Tests: `DriveTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
-  `RecordingTest`, `TranscriptionTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
+  `RecordingTest`, `TranscriptionTest`, `ExportPartsTest`, `WindowsTest`, `StorageTest`,
+  `ThemeTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
 
 Not built yet: the pendant's offline-storage sync. ⚠️ On firmware < 3.0.21 command `0x12` DELETES a file.

@@ -24,6 +24,19 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- The phone's own microphone as a second source of audio (2026-12-02). Asked only when
+         the user taps «Record with this phone»; the audio goes to the same private store. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!-- Where a conversation started, when the user turns «Save where it was recorded» on
+         (off by default). The fixes stay on the phone (ADR 0001) and are exported only by the
+         user. `FOREGROUND_SERVICE_LOCATION` is what lets the recording service ask with the
+         screen off, so location «all the time» is never asked for. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
     <application
@@ -48,7 +61,12 @@
         <service
             android:name=".pendant.PendantService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|location" />
+
+        <service
+            android:name=".recording.MicService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|location" />
 
         <service
             android:name=".transcription.TranscribeService"

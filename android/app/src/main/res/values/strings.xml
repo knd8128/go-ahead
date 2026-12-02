@@ -113,7 +113,7 @@
     <string name="tab_settings">Settings</string>
     <string name="transcription_section">Transcription</string>
     <string name="transcribe_any_time">Transcribe without waiting to charge</string>
-    <string name="transcribe_any_time_note">Every few minutes, as long as the battery is not low. An hour of audio uses about 1\u00A0% of the battery. Off: only while charging.</string>
+    <string name="transcribe_any_time_note">Every few minutes. An hour of audio uses about 1\u00A0% of the battery, so it only stops in battery saver or under 10\u00A0%. Off: only while charging.</string>
     <string name="transcribe_note_any_time">No internet. It carries on by itself every few minutes.</string>
     <!-- Google Drive copy -->
     <string name="drive_section">Google Drive</string>
@@ -133,4 +133,76 @@
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="audio_position">Audio position</string>
+
+    <!-- Appearance (0.5.0) -->
+    <string name="appearance_section">Appearance</string>
+    <string name="theme_system">Like the phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <!-- Hours of the day: named windows the user filters by (0.5.0) -->
+    <string name="windows_section">Hours of the day</string>
+    <string name="windows_note">Pick a range on Today and only the conversations of those hours are listed, every day. The names and the hours are yours to change.</string>
+    <string name="window_work">Work</string>
+    <string name="window_personal">Personal</string>
+    <string name="window_any">Any time</string>
+    <string name="window_custom">Other…</string>
+    <string name="window_custom_name">Other</string>
+    <string name="window_add">Add a range</string>
+    <string name="window_remove">Remove</string>
+    <string name="window_name">Name</string>
+    <string name="window_from">From</string>
+    <string name="window_to">To</string>
+    <string name="window_nothing">Nothing in those hours.</string>
+    <string name="window_crosses_midnight">%1$s to %2$s, past midnight</string>
+
+    <!-- Calendar (0.5.0) -->
+    <string name="calendar">Calendar</string>
+    <string name="calendar_hint">Tap a day to see it. Hold a day to select it and export it.</string>
+    <string name="month_previous">Previous month</string>
+    <string name="month_next">Next month</string>
+    <string name="only_day">Only %1$s</string>
+    <string name="every_day">Every day</string>
+
+    <!-- Recordings on this phone, and letting go of them (0.5.0) -->
+    <string name="storage_section">Recordings on this phone</string>
+    <string name="storage_what">%1$s in %2$d days</string>
+    <string name="storage_what_one">%1$s in one day</string>
+    <string name="storage_span">From %1$s to %2$s</string>
+    <string name="storage_span_one">Only %1$s</string>
+    <string name="storage_empty">Nothing is recorded on this phone yet.</string>
+    <string name="storage_delete_months">More than %1$d months old</string>
+    <string name="storage_delete_month">More than a month old</string>
+    <string name="storage_delete_range">Choose dates…</string>
+    <string name="storage_nothing_there">Nothing was recorded on those dates.</string>
+    <string name="storage_confirm_title">Delete these recordings?</string>
+    <string name="storage_confirm_body">%1$d days: %2$s of audio and their text leave this phone for good. What you already exported or copied to Drive stays where it is.</string>
+    <string name="storage_confirm_body_one">One day: %1$s of audio and its text leave this phone for good. What you already exported or copied to Drive stays where it is.</string>
+    <string name="storage_deleted">Deleted: %1$d days, %2$s.</string>
+    <string name="storage_deleted_one">Deleted: one day, %1$s.</string>
+    <string name="delete">Delete</string>
+
+    <!-- The phone's own microphone (0.5.0) -->
+    <string name="mic_section">This phone\'s microphone</string>
+    <string name="mic_record">Record with this phone</string>
+    <string name="mic_recording">Recording with this phone</string>
+    <string name="mic_recording_for">Recording with this phone · %1$s</string>
+    <string name="mic_stop">Stop</string>
+    <string name="mic_note">For when you are not wearing the pendant. The pendant pauses while the phone records and comes back on when you stop.</string>
+    <string name="mic_denied">Without microphone permission this phone can\'t record.</string>
+    <string name="mic_failed">This phone\'s microphone did not start recording.</string>
+    <string name="channel_microphone">Recording with the phone</string>
+
+    <!-- Where it was recorded (0.5.0) -->
+    <string name="places_section">Where it was recorded</string>
+    <string name="places_copy">Save where it was recorded</string>
+    <string name="places_note">An export then carries one more file with the coordinates and a Google Maps link for each conversation. It stays on the phone until you export it.</string>
+    <string name="places_denied">Without location permission the place can\'t be saved.</string>
+    <string name="places_file_title">Where it was recorded</string>
+    <string name="places_unknown">%1$s  no location</string>
+    <string name="export_places">Export places</string>
+    <string name="export_part_suffix" translatable="false">_%1$d-%2$d</string>
+    <string name="places_line" translatable="false">%1$s  %2$s  ±%3$d m  %4$s</string>
+    <string name="clock_range" translatable="false">%1$s – %2$s</string>
+    <string name="places_file_suffix">_places</string>
 </resources>
