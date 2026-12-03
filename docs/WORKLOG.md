@@ -17,11 +17,15 @@ four things, sent back to him as one list and registered in the roadmap (`bec835
 promised. No code changed.
 
 **Decided**
-- Claude: nothing built on the four asks; they are features and stay with Abraham.
+- Claude: nothing built on the four asks before Abraham's word; they are features.
+- Abraham (21:18, in the chat): «Lo que no dependa del firmware constrúyelo» — schedules, coloured
+  bar and upload wait agreed. He held the 1-min split as firmware; it is not (phone constant, and
+  Silero VAD is on the phone). Told him in the terminal; roadmap 2026-12-02 21:18.
 
-**Pending** — Abraham's word on: pause the Omi by schedule; a coloured bar per conversation
-(yellow finished-not-uploaded, green uploaded, red failed); split at 1 min or configurable; the
-upload wait configurable (≤ 3 min instead of 15). Whether the second user gets 0.6.1.
+**Pending** — Build 0.7.0: pause the Omi by schedule; a coloured bar per conversation (yellow
+finished-not-uploaded, green uploaded, red failed); the upload wait configurable (≤ 3 min instead
+of 15). Abraham's word on the split once he knows it is phone-side. Whether the second user gets
+0.6.1.
 
 **Blocked** — Nothing.
 

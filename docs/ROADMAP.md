@@ -5,9 +5,9 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-02)
 
-1. Abraham's word on Leo's four asks of 2026-12-02 evening (pause by schedule, the coloured upload
-   bar, a shorter or configurable conversation split, a configurable upload wait — register below);
-   Claude's pick is the bar plus uploading long open conversations in parts. Then the users on 0.6.1:
+1. 0.7.0 with Leo's three agreed asks (2026-12-02 21:18: pause by schedule, the coloured upload bar,
+   a configurable upload wait), plus the conversation split if Abraham agrees it is phone-side
+   (register below). Then the users on 0.6.1:
    the audio reaching Drive with transcription off is ✅ seen on a user's phone (2026-12-02, 14:55–19:04
    uploaded 19:57); still open: whether the place file now fills on
    a real phone (the one thing 0.5.0 got wrong), whether the app survives their phones' sleeping of it, and Parakeet's speed and battery
@@ -101,7 +101,17 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
 - **Leo refines the mark (21:17):** a bar at the start of each conversation instead of a dot —
   yellow = finished, not uploaded; green = uploaded; red = failed to upload or save. **And** the
   wait before upload configurable, 3 min or less instead of 15. Leo was sent the four asks as one
-  list (schedules, the bar, the 1-min split, the upload wait). Status: proposed.
+  list (schedules, the bar, the 1-min split, the upload wait). Status: superseded by the next bullet.
+- **Abraham's word (2026-12-02 21:18, in that WhatsApp chat):** on the split, «esto no lo podemos
+  hacer aún porque eso viene en el firmware del OMI y no hemos hecho pruebas, hasta que sea seguro no
+  podemos actualizarlo customizado»; then «Lo que no dependa del firmware constrúyelo». So: the
+  schedules, the coloured bar and the configurable upload wait are **agreed** (phone side). ⚠️ The
+  split is NOT firmware, checked in code: `Conversations.SILENCE_SPLIT_MS` is a phone constant; with
+  transcription on, segments come from Silero VAD on the phone, and in bridge mode only the chunks
+  exist and the pendant streams non-stop, so no gap ever shows. A VAD-only pass in bridge mode
+  (Silero is already bundled) would split by speech with no firmware change. Told to Abraham in the
+  terminal, not in the user's chat; the split stays **proposed** until he answers. Next: build the
+  three agreed items as 0.7.0. Status: agreed (3 items) / proposed (split).
 
 ### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
 
