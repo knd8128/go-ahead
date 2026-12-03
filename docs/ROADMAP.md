@@ -5,8 +5,11 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-02)
 
-1. The users on 0.6.1: whether the audio reaches Drive with transcription off (the 0.6.0 bug, fixed
-   2026-12-02 but only seen as a scheduled job on the emulator), whether the place file now fills on
+1. Abraham's word on Leo's four asks of 2026-12-02 evening (pause by schedule, the coloured upload
+   bar, a shorter or configurable conversation split, a configurable upload wait — register below);
+   Claude's pick is the bar plus uploading long open conversations in parts. Then the users on 0.6.1:
+   the audio reaching Drive with transcription off is ✅ seen on a user's phone (2026-12-02, 14:55–19:04
+   uploaded 19:57); still open: whether the place file now fills on
    a real phone (the one thing 0.5.0 got wrong), whether the app survives their phones' sleeping of it, and Parakeet's speed and battery
    on their phones. (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.

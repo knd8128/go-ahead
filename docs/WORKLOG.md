@@ -3,6 +3,33 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-02 (night) — 0.6.1 seen uploading on a user's phone; four asks for Abraham
+
+**Done** — Standing ask, Abraham: «Y deja un monitor para Leo y José Luis y les respondes cuando
+escriban lo que sea». From 21:03 one user wrote that the upload «sigue sin funcionar» and repeated
+his 16:37 asks. He confirmed 0.6.1 installed (Android app info screenshot; the app itself shows no
+version). His own screenshots settled it: the 14:55–19:04 conversation reached Drive at 19:57 under
+0.6.1 with transcription off — **the 0.6.1 fix is verified on a real phone** — and the 19:08 one was
+still open (growing at 20:52), so it was not due yet. Told him, in JARVIX block quote, how a
+conversation ends (a double tap, or `Conversations.SILENCE_SPLIT_MS` = 3 min with no audio from the
+pendant) and that it uploads within ~15 min of that; a double tap closes it now. He then asked for
+four things, sent back to him as one list and registered in the roadmap (`bec8356`, `272b446`), none
+promised. No code changed.
+
+**Decided**
+- Claude: nothing built on the four asks; they are features and stay with Abraham.
+
+**Pending** — Abraham's word on: pause the Omi by schedule; a coloured bar per conversation
+(yellow finished-not-uploaded, green uploaded, red failed); split at 1 min or configurable; the
+upload wait configurable (≤ 3 min instead of 15). Whether the second user gets 0.6.1.
+
+**Blocked** — Nothing.
+
+**Notes** — With the pendant streaming non-stop, bridge mode closes a conversation only on a double
+tap or a disconnect (his ran 4 h and 1 h 43 min), so «uploads 15 min after it ends» can mean hours.
+That, not the uploader, is why it felt broken. Claude's suggestion: upload long open conversations
+in parts, together with the bar.
+
 ## 2026-12-02 (evening) — 0.6.1: bridge mode never uploaded
 
 **Done** — Standing ask, Abraham: «Y deja un monitor para Leo y José Luis y les respondes cuando
