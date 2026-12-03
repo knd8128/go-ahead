@@ -168,6 +168,15 @@ object DriveCopy {
         }
     }
 
+    /** True when the newest audio on the phone ended less than [DrivePlan.SETTLE_MS] ago. */
+    fun audioSettling(context: Context): Boolean {
+        val store = PendantHost.of(context.applicationContext).store
+        val newest = synchronized(store) {
+            store.days().maxOrNull()?.let { day -> store.chunks(day).maxOfOrNull { it.startedAtMs + it.durationMs } }
+        } ?: return false
+        return System.currentTimeMillis() - newest < DrivePlan.SETTLE_MS
+    }
+
     /**
      * Every day's settled conversations, as files, plus the day's place file. With transcription
      * off the audio does not wait for text, so the days come from the recording itself and not
@@ -210,6 +219,13 @@ class DriveJob : JobService() {
         worker.execute {
             val ok = DriveCopy.run(this) { stopped }
             jobFinished(params, !ok && !stopped)
+            // The last piece of a recording that ended minutes ago was left to settle, and with
+            // transcription off no chunk will come to ask again: look once more after it settles.
+            // A job cannot reschedule its own id while it runs (that stops it), so the follow-up
+            // takes the other one.
+            if (ok && DriveCopy.audioSettling(this)) {
+                afterAudio(this, if (params.jobId == LATER_ID) SOON_ID else LATER_ID)
+            }
         }
         return true
     }
@@ -227,6 +243,7 @@ class DriveJob : JobService() {
     companion object {
         private const val PERIODIC_ID = 4
         private const val SOON_ID = 5
+        private const val LATER_ID = 6
         private const val PERIOD_MS = 60 * 60_000L
 
         private fun network(context: Context) =
@@ -238,6 +255,7 @@ class DriveJob : JobService() {
             if (!DriveCopy.state(context).on) {
                 scheduler.cancel(PERIODIC_ID)
                 scheduler.cancel(SOON_ID)
+                scheduler.cancel(LATER_ID)
                 return
             }
             if (reset) scheduler.cancel(PERIODIC_ID)
@@ -252,6 +270,28 @@ class DriveJob : JobService() {
                 )
             }
         }
+
+        /**
+         * A chunk reached the disk. With transcription on, the transcription run wakes the copy
+         * when it ends; with it off nothing else would (0.6.0 left the audio for the hourly job,
+         * which Samsung defers for hours), so the chunk asks for one run once its conversation
+         * can have settled. A pending run is never replaced: under continuous recording a run
+         * still happens every [SETTLE_DELAY_MS] instead of being pushed back by every chunk.
+         */
+        fun afterAudio(context: Context, id: Int = LATER_ID) {
+            if (!DriveCopy.state(context).on || ChargingJob.transcribeHere(context)) return
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            if (scheduler.getPendingJob(id) != null) return
+            scheduler.schedule(
+                JobInfo.Builder(id, ComponentName(context, DriveJob::class.java))
+                    .setRequiredNetworkType(network(context))
+                    .setMinimumLatency(SETTLE_DELAY_MS)
+                    .build(),
+            )
+        }
+
+        /** Settle time plus a minute, so the run finds the conversation already settled. */
+        const val SETTLE_DELAY_MS = DrivePlan.SETTLE_MS + 60_000L
 
         /** A one-off run as soon as the allowed network is there. */
         fun soon(context: Context) {

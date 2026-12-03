@@ -72,8 +72,17 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
   suspects the upload is triggered by the transcription. Screenshots:
   `~/Library/Caches/jarvix-wa-media/personal-3EB08FD4150DDEF4D9EC7D.jpg` (Drive) and
   `…-3EB039A8DA13AE64441B13.jpg` (home). Answered him as JARVIX (`3EB0D14DB4857F6B67D012`): failure
-  acknowledged, no date given. Next: find the upload trigger, fix, 0.6.1. Status: proposed (Abraham to
-  say go).
+  acknowledged, no date given. **Done in 0.6.1 (2026-12-02 ~19:00)**: the plan for bridge mode was right;
+  the *trigger* was missing. Only a finished transcription run called `DriveJob.soon`, so with
+  transcription off the audio waited for the hourly periodic job (unmetered + battery-not-low, which
+  Samsung defers further). Now every chunk filed with transcription off asks for a one-off run 16 min
+  later (`DriveJob.afterAudio`, job id 6, never replaced so continuous recording still uploads every
+  ~16 min), and a run that leaves audio still settling schedules one follow-up on the other id (a job
+  cannot reschedule its own id while running). Verified on Medium_Phone_API_36.1: job 6 pending with
+  16 min latency after the first phone-mic chunk, enqueue time unchanged after three chunks. Not
+  verified: the upload itself (that AVD has no Google account; the other has no room for the APK).
+  Leo was told on WhatsApp it was being fixed before Abraham said go — a defect of ours, not a
+  feature. Status: done.
 - **Leo asks: pause the Omi by schedule** — choose the hours in which it listens, with more options
   like the filters. Passed to Abraham, not promised. Status: proposed.
 - **Leo asks: a dot on each conversation that shows its audio is already uploaded.** Passed to

@@ -57,6 +57,7 @@ class MicService : Service() {
             if (!ok) Log.w(TAG, "a chunk from the phone did not reach the disk whole")
             val startMs = Math.round(chunk.startedAt * 1000)
             places.onChunk(startMs, startMs + chunk.packets.sumOf { OggOpus.samples48k(it).toLong() } / 48)
+            com.liveratti.digausted.drive.DriveJob.afterAudio(this)
             Mic.publish(Mic.State(recording = true, heardMs = recorder?.heardMs ?: 0))
         }
         recorder = mic

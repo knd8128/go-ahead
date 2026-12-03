@@ -551,6 +551,7 @@ class PendantBridge(
         val startMs = Math.round(chunk.startedAt * 1000)
         val heardMs = chunk.packets.sumOf { OggOpus.samples48k(it).toLong() } / 48
         Places.of(app).onChunk(startMs, startMs + heardMs)
+        com.liveratti.digausted.drive.DriveJob.afterAudio(app)
     }
 
     private fun onTick() {
