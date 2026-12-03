@@ -115,8 +115,8 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
 - **Abraham (2026-12-02, in the terminal, after being told the split is phone-side): «Si».** The
   conversation split goes into 0.7.0 too: in bridge mode, run Silero VAD alone over the pendant's
   audio so silence ends a conversation by speech, never by the stream stopping; the gap (1 min or
-  his choice) configurable as Leo asked. No firmware is touched (ADR 0001: the pendant stays on its
-  vendor image). Next: build 0.7.0 in a session opened in this repo. Status: agreed.
+  his choice) configurable as Leo asked. No firmware is touched: Abraham keeps the pendant on its
+  vendor image until a custom one is tested (his words, 21:18). Next: build 0.7.0 in a session opened in this repo. Status: agreed.
 
 ### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
 
