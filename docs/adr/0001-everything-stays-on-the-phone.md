@@ -145,3 +145,15 @@ here leaves the phone that the user did not ask to leave it; what changes is how
   as turning the switch off (so it does not come back at boot). Settings adds «Stop and close» and,
   while Android may still sleep the app, a row that opens Android's own exemption screen
   (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, never requested silently).
+
+## Follow-up (2026-12-02, 0.6.1): the bridge needs its own trigger
+
+0.6.0 planned bridge-mode audio correctly (`DrivePlan.day(transcribe = false)`), but the only thing
+that woke the copy soon was the end of a transcription run, so with transcription off the audio
+waited for the hourly periodic job (unmetered, battery not low), which a Samsung phone defers by
+hours. A user saw two conversations never reach Drive. Now every chunk filed with transcription off
+asks for a one-off run `DriveJob.SETTLE_DELAY_MS` (settle time plus a minute) later, on its own job
+id that a later chunk never replaces, so continuous recording still uploads every ~16 minutes; a run
+that leaves audio still settling schedules one follow-up on the other id, because a job cannot
+reschedule its own id while it runs. The decision of this ADR is unchanged: the copy is still the
+user's own Drive, opt-in, from the phone.

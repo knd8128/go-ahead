@@ -37,7 +37,9 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
   file as its own `hora,lat,lon` stream that also reaches Drive (it was only ever in an export,
   which is the bug a user reported), transcription as a switch so the app can be a bridge for the
   audio alone, the Drive folder the user names, and the ongoing notification with the pendant's
-  battery and the last backup plus «Detener». Follow-ups on ADRs 0001 and 0004.
+  battery and the last backup plus «Detener». Follow-ups on ADRs 0001 and 0004. 0.6.1 (same day)
+  wakes the Drive copy after each chunk when transcription is off (bridge mode never uploaded).
+  ⚠️ A new mode needs its own trigger, not only its own plan.
 - 🚧 Phase 3, the second round: 0.5.0 (2026-12-02) answers the second round of feedback — named hours of the day as a filter, a calendar, exports cut under 50 MB / 9 h, what is kept on the phone and deleting it by date, the phone's own microphone, transcription off the charger unless battery saver or < 10 %, a places file beside the export, and dark mode. Follow-ups on ADRs 0001, 0003 and 0004; no new ADR.
 - 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`, accent `#5B2B66` since 0.4.1); never run with a real pendant.
 

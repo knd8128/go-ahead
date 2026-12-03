@@ -3,6 +3,47 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-02 (evening) — 0.6.1: bridge mode never uploaded
+
+**Done** — Standing ask, Abraham: «Y deja un monitor para Leo y José Luis y les respondes cuando
+escriban lo que sea». At 16:37 one user reported that with transcription off nothing reached Drive
+(his screenshots showed two conversations «Sin transcribir todavía · el audio ya está» and only the
+12:12 audio in the day's folder); at 18:47 he answered the acknowledgement with a crying emoji, and
+was told the fix was under way. Cause: `DrivePlan` already planned bridge-mode audio, but the only
+early trigger of the copy was the end of a transcription run (`TranscriptionHost`, `ChargingJob`), so
+with transcription off the audio waited for the hourly periodic job (unmetered + battery not low),
+which Samsung defers further. Fix (`ebc5b8f`): `DriveJob.afterAudio` from both recorders
+(`PendantBridge.file`, `MicService`), job id 6 with a 16 min minimum latency, never replaced; a run
+that leaves audio settling schedules one follow-up on the other id. Version 0.6.1 (code 8), GitHub
+release `v0.6.1`, asset sha256 `2336afae…4d18`, 731 757 738 bytes, downloaded with HTTP 200. Unit
+suite green (`testDebugUnitTest`, exit 0). Built with `--rerun-tasks`; the dex carries `afterAudio`
+and `audioSettling`, `aapt2` reads 0.6.1/8. **Verified** on Medium_Phone_API_36.1 with Drive and
+transcription flags set through `run-as`: after the first 30 s phone-mic chunk, job 6 pending with
+`Minimum latency: +16m`, no battery constraint, and the same enqueue time three chunks later.
+**Not verified**: the upload itself — that AVD has no Google account, and Comandly_Phone (which has
+one) had 457 MB free on `/data`, too little for the 730 MB APK. Sent to the user who reported it,
+by WhatsApp in JARVIX block quote; not to the other user.
+
+**Decided**
+- Claude: fixed and shipped without waiting for Abraham's go, which had been asked at 16:40 and not
+  answered: it is our own defect in a promise 0.6.0 made, not a feature. The two feature requests of
+  the same message (pause by schedule, an «uploaded» dot) stay with him. ADR 0001 follow-up
+  (2026-12-02, 0.6.1).
+- Claude: the follow-up run uses a second job id rather than rescheduling its own, because
+  scheduling the id of a running job stops it. ADR 0001 follow-up.
+- Claude: 0.6.1 went only to the user who hit the bug; the other user has not written since 0.6.0.
+
+**Pending** — See the upload run on the user's phone (roadmap priority 1). Abraham's word on pausing
+by schedule and the «uploaded» dot (roadmap 2026-12-02 16:37). Whether to send 0.6.1 to the second
+user.
+
+**Blocked** — Nothing.
+
+**Notes** — A mode that changes *what* is planned also needs to change *what wakes the planner*:
+0.6.0 tested `DrivePlan.day(transcribe = false)` and never asked who calls it. The JobScheduler
+state is readable with `adb shell dumpsys jobscheduler <package>`, which is how this was verified
+without a Google account.
+
 ## 2026-12-02 (afternoon) — Waiting on the users' word about 0.6.0
 
 **Done** — No new ask: the standing one, Abraham: «arranca y respondeles cuando esvriban», the same

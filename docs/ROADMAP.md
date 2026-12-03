@@ -5,8 +5,9 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-02)
 
-1. The users on 0.6.0: whether the place file now fills on a real phone (the one thing 0.5.0 got
-   wrong), whether the app survives their phones' sleeping of it, and Parakeet's speed and battery
+1. The users on 0.6.1: whether the audio reaches Drive with transcription off (the 0.6.0 bug, fixed
+   2026-12-02 but only seen as a scheduled job on the emulator), whether the place file now fills on
+   a real phone (the one thing 0.5.0 got wrong), whether the app survives their phones' sleeping of it, and Parakeet's speed and battery
    on their phones. (A real day already ran on a user's phone, 2026-11-30.)
 2. Phase 1 gap check on a full day, then the offline-storage sync.
 3. Google Drive automatic copy: released in 0.4.0 (2026-12-01); next, see it run on a user's phone with their own account.
