@@ -24,8 +24,8 @@ promised. No code changed.
 
 **Pending** — Build 0.7.0: pause the Omi by schedule; a coloured bar per conversation (yellow
 finished-not-uploaded, green uploaded, red failed); the upload wait configurable (≤ 3 min instead
-of 15). Abraham's word on the split once he knows it is phone-side. Whether the second user gets
-0.6.1.
+of 15); the conversation split by speech in bridge mode, configurable (Abraham «Si» once told it
+is phone-side). Whether the second user gets 0.6.1.
 
 **Blocked** — Nothing.
 

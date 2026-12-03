@@ -5,9 +5,9 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-02)
 
-1. 0.7.0 with Leo's three agreed asks (2026-12-02 21:18: pause by schedule, the coloured upload bar,
-   a configurable upload wait), plus the conversation split if Abraham agrees it is phone-side
-   (register below). Then the users on 0.6.1:
+1. 0.7.0 with Leo's four asks, all agreed 2026-12-02: pause by schedule, the coloured upload bar,
+   a configurable upload wait, and a configurable conversation split by speech (VAD on the phone in
+   bridge mode) — register below. Then the users on 0.6.1:
    the audio reaching Drive with transcription off is ✅ seen on a user's phone (2026-12-02, 14:55–19:04
    uploaded 19:57); still open: whether the place file now fills on
    a real phone (the one thing 0.5.0 got wrong), whether the app survives their phones' sleeping of it, and Parakeet's speed and battery
@@ -112,6 +112,11 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
   (Silero is already bundled) would split by speech with no firmware change. Told to Abraham in the
   terminal, not in the user's chat; the split stays **proposed** until he answers. Next: build the
   three agreed items as 0.7.0. Status: agreed (3 items) / proposed (split).
+- **Abraham (2026-12-02, in the terminal, after being told the split is phone-side): «Si».** The
+  conversation split goes into 0.7.0 too: in bridge mode, run Silero VAD alone over the pendant's
+  audio so silence ends a conversation by speech, never by the stream stopping; the gap (1 min or
+  his choice) configurable as Leo asked. No firmware is touched (ADR 0001: the pendant stays on its
+  vendor image). Next: build 0.7.0 in a session opened in this repo. Status: agreed.
 
 ### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
 
