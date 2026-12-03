@@ -95,6 +95,10 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
   bridge-mode conversation only closes on a double tap or a disconnect (his ran 4 h and 1 h 43 min),
   so the open one sits on the phone. Claude's suggestion: upload long open conversations in parts
   (e.g. hourly) together with the dot. Passed to Abraham, not promised. Status: proposed.
+- **Leo refines the mark (21:17):** a bar at the start of each conversation instead of a dot —
+  yellow = finished, not uploaded; green = uploaded; red = failed to upload or save. **And** the
+  wait before upload configurable, 3 min or less instead of 15. Leo was sent the four asks as one
+  list (schedules, the bar, the 1-min split, the upload wait). Status: proposed.
 
 ### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
 
