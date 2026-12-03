@@ -87,7 +87,14 @@ decisions too. Every bullet ends with `Status: agreed / proposed / discarded / d
 - **Leo asks: pause the Omi by schedule** — choose the hours in which it listens, with more options
   like the filters. Passed to Abraham, not promised. Status: proposed.
 - **Leo asks: a dot on each conversation that shows its audio is already uploaded.** Passed to
-  Abraham, not promised. Status: proposed.
+  Abraham, not promised. Status: proposed. Leo asked again at 21:03 and 21:09: with no mark he
+  checks Drive by hand.
+- **Leo asks (21:13): shorter conversations** — split at 1 min of silence instead of 3, or make
+  it configurable; he prefers many files to one long one. Context, measured from his screenshots:
+  0.6.1 does upload (14:55–19:04 reached Drive 19:57), but with the Omi streaming non-stop a
+  bridge-mode conversation only closes on a double tap or a disconnect (his ran 4 h and 1 h 43 min),
+  so the open one sits on the phone. Claude's suggestion: upload long open conversations in parts
+  (e.g. hourly) together with the dot. Passed to Abraham, not promised. Status: proposed.
 
 ### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
 
