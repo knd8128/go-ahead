@@ -56,6 +56,11 @@ class PendantSettings(context: Context) {
         get() = ButtonPolicy.SingleTap.entries.firstOrNull { it.name == prefs.getString(KEY_SINGLE_TAP, null) } ?: ButtonPolicy.SingleTap.NOTHING
         set(value) { prefs.edit().putString(KEY_SINGLE_TAP, value.name).apply() }
 
+    /** The app a single tap opens when its job is «Open an app» (0.8.0). */
+    var tapPackage: String?
+        get() = prefs.getString(KEY_TAP_PACKAGE, null)
+        set(value) { prefs.edit().putString(KEY_TAP_PACKAGE, value).apply() }
+
     fun loadLinks(): LinkLedger = LinkLedger.fromJson(prefs.getString(KEY_LINKS, null))
     fun saveLinks(ledger: LinkLedger) { prefs.edit().putString(KEY_LINKS, ledger.toJson()).apply() }
     fun loadMute(): Mute = Mute.fromJson(prefs.getString(KEY_MUTE, null))
@@ -81,6 +86,7 @@ class PendantSettings(context: Context) {
         private const val KEY_VIBRATE_PENDANT = "vibratePendant"
         private const val KEY_VIBRATE_PHONE = "vibratePhone"
         private const val KEY_SINGLE_TAP = "singleTap"
+        private const val KEY_TAP_PACKAGE = "tapPackage"
         const val LED_UNTOUCHED = -1
     }
 }

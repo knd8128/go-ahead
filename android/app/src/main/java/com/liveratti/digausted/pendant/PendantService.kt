@@ -35,6 +35,15 @@ class PendantService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_REPOST) {
+            // The user cleared it from the shade (Android 14+ lets an ongoing notification go):
+            // it comes straight back while the recording runs (asked for on 2026-12-07).
+            if (host.settings.shouldRun()) {
+                lastText = null
+                getSystemService(NotificationManager::class.java).notify(ONGOING_ID, notification(ongoingText(this, host.status)))
+            }
+            return START_STICKY
+        }
         if (!host.settings.shouldRun()) {
             host.refresh()
             stopSelf()
@@ -59,13 +68,14 @@ class PendantService : Service() {
     }
 
     private fun notification(text: String): Notification = Notification.Builder(this, CHANNEL_ONGOING)
-        .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+        .setSmallIcon(R.drawable.ic_stat_mic)
         .setContentTitle(getString(R.string.app_name))
         .setContentText(text)
         .setStyle(Notification.BigTextStyle().bigText(text))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setContentIntent(openApp(this))
+        .setDeleteIntent(repostIntent(this))
         .addAction(
             Notification.Action.Builder(null, getString(R.string.notification_stop), stopIntent(this)).build(),
         )
@@ -85,7 +95,13 @@ class PendantService : Service() {
             return types
         }
 
-        private const val CHANNEL_ONGOING = "pendant"
+        /**
+         * «Default» importance with no sound (0.8.0): Samsung hides the status-bar icon of
+         * «silent» (low) notifications, so with the old low channel only Bluetooth's icon showed.
+         * A channel's importance cannot be raised once created, hence a new id.
+         */
+        private const val CHANNEL_ONGOING = "pendant_visible"
+        private const val CHANNEL_ONGOING_OLD = "pendant"
         private const val CHANNEL_NOTICE = "pendant_notice"
         private const val ONGOING_ID = 1
         private const val RESUMED_ID = 2
@@ -144,6 +160,12 @@ class PendantService : Service() {
         }
 
         const val ACTION_STOP = "com.liveratti.digausted.STOP"
+        private const val ACTION_REPOST = "com.liveratti.digausted.REPOST"
+
+        private fun repostIntent(context: Context): PendingIntent = PendingIntent.getService(
+            context, 2, Intent(context, PendantService::class.java).setAction(ACTION_REPOST),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
 
         private fun stopIntent(context: Context): PendingIntent = PendingIntent.getService(
             context, 1, Intent(context, PendantService::class.java).setAction(ACTION_STOP),
@@ -164,7 +186,7 @@ class PendantService : Service() {
             context.getSystemService(NotificationManager::class.java).notify(
                 RESUMED_ID,
                 Notification.Builder(context, CHANNEL_NOTICE)
-                    .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                    .setSmallIcon(R.drawable.ic_stat_mic)
                     .setContentTitle(context.getString(R.string.app_name))
                     .setContentText(context.getString(R.string.notice_resumed))
                     .setAutoCancel(true)
@@ -175,7 +197,14 @@ class PendantService : Service() {
 
         private fun channels(context: Context) {
             val m = context.getSystemService(NotificationManager::class.java)
-            m.createNotificationChannel(NotificationChannel(CHANNEL_ONGOING, context.getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_LOW))
+            m.deleteNotificationChannel(CHANNEL_ONGOING_OLD)
+            m.createNotificationChannel(
+                NotificationChannel(CHANNEL_ONGOING, context.getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
+            )
             m.createNotificationChannel(NotificationChannel(CHANNEL_NOTICE, context.getString(R.string.channel_notices), NotificationManager.IMPORTANCE_DEFAULT))
         }
 

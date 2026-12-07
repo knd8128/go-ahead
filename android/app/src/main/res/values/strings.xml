@@ -171,9 +171,9 @@
     <string name="storage_span">From %1$s to %2$s</string>
     <string name="storage_span_one">Only %1$s</string>
     <string name="storage_empty">Nothing is recorded on this phone yet.</string>
-    <string name="storage_delete_months">More than %1$d months old</string>
-    <string name="storage_delete_month">More than a month old</string>
-    <string name="storage_delete_range">Choose dates…</string>
+    <string name="storage_delete_months">Delete what is more than %1$d months old</string>
+    <string name="storage_delete_month">Delete what is more than a month old</string>
+    <string name="storage_delete_range">Delete between dates…</string>
     <string name="storage_nothing_there">Nothing was recorded on those dates.</string>
     <string name="storage_confirm_title">Delete these recordings?</string>
     <string name="storage_confirm_body">%1$d days: %2$s of audio and their text leave this phone for good. What you already exported or copied to Drive stays where it is.</string>
@@ -289,4 +289,22 @@
     <string name="action_pause_pendant">Pause pendant</string>
     <string name="action_turn_on_pendant">Turn on pendant</string>
     <string name="summary_waiting">%1$s waiting to be transcribed</string>
+    <!-- 0.8.0 -->
+    <string name="upload_recording">Recording</string>
+    <string name="upload_tag_done">Drive</string>
+    <string name="upload_tag_pending">Pending</string>
+    <string name="upload_tag_failed">Error</string>
+    <string name="tap_open_self">Open Go Ahead</string>
+    <string name="tap_open_app">Open an app</string>
+    <string name="tap_open_app_named">Open %1$s</string>
+    <string name="tap_pick_app">Choose the app</string>
+    <string name="tap_open_needs">To open an app with the screen off, Android needs «Display over other apps».</string>
+    <string name="place_title">Location</string>
+    <string name="place_last">Last point %1$s at %2$s</string>
+    <string name="place_none">No point yet today</string>
+    <string name="place_uploaded">Location file in Drive at %1$s</string>
+    <string name="place_not_uploaded">Location file not in Drive yet</string>
+    <string name="place_off">Turned off. Settings → Save where it was recorded.</string>
+    <string name="channel_tap">Single tap on the pendant</string>
+    <string name="tap_notice">Opening what the single tap does</string>
 </resources>

@@ -37,6 +37,7 @@ class PendantHost private constructor(context: Context) {
                 onStatus = { s -> status = s; onStatus?.invoke(s); onServiceStatus?.invoke(s) },
                 onResumedByCap = { PendantService.noticeResumed(app) },
                 onAssistant = { openAssistant() },
+                onOpen = { action -> openApp(action) },
                 onPhoneBuzz = { pulses -> buzzPhone(pulses) },
                 pauseWindows = { com.liveratti.digausted.transcription.PauseWindows.windows(app) },
             ).also { it.start() }
@@ -83,15 +84,33 @@ class PendantHost private constructor(context: Context) {
      * Settings asks for when this job is chosen; without it the tap is a no-op, logged.
      */
     private fun openAssistant() {
-        val flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-        val tries = listOf(
-            android.content.Intent(android.content.Intent.ACTION_VOICE_COMMAND),
+        // 0.8.0: the first intent that resolves, not the first that does not throw — Android
+        // refuses a background start silently, so «did not throw» proved nothing (a user saw no
+        // assistant with the permission granted). VOICE_ASSIST is the phone's assistant (Gemini,
+        // Google, Bixby…) listening; ACTION_ASSIST and VOICE_COMMAND are the older doors.
+        val intent = listOf(
+            android.content.Intent("android.intent.action.VOICE_ASSIST"),
             android.content.Intent(android.content.Intent.ACTION_ASSIST),
-        )
-        for (intent in tries) {
-            if (runCatching { app.startActivity(intent.addFlags(flags)) }.isSuccess) return
+            android.content.Intent(android.content.Intent.ACTION_VOICE_COMMAND),
+        ).firstOrNull { it.resolveActivity(app.packageManager) != null }
+        if (intent == null) {
+            Log.i(TAG, "no assistant on this phone")
+            return
         }
-        Log.i(TAG, "no assistant could be opened")
+        BackgroundStart.launch(app, intent)
+    }
+
+    /** «Open Go Ahead» or «Open an app» on a single tap (0.8.0). */
+    private fun openApp(action: ButtonPolicy.Action) {
+        val intent = when (action) {
+            ButtonPolicy.Action.OPEN_SELF -> android.content.Intent(app, com.liveratti.digausted.MainActivity::class.java)
+            else -> settings.tapPackage?.let { app.packageManager.getLaunchIntentForPackage(it) }
+        }
+        if (intent == null) {
+            Log.i(TAG, "the single tap's app is not installed")
+            return
+        }
+        BackgroundStart.launch(app, intent)
     }
 
     /** The gesture's pattern on the phone's own motor. */

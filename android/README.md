@@ -40,7 +40,7 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
   connect to Google Drive».
 - `ui/` — `Theme.kt` (proposal A on paper and on the dark ground, one `Shades` per ground),
   `Parts.kt` (card, chip, switch row), `Player.kt`, `Calendar.kt`, `Windows.kt`, `Storage.kt`.
-- Tests: `ReleaseSevenTest` (0.7.0: split by speech, gaps, pause schedules, pendant settings, single tap, Drive marks), `DriveTest`, `PlacesTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
+- Tests: `ReleaseEightTest` (0.8.0: single tap opens apps, Drive upload time), `ReleaseSevenTest` (0.7.0: split by speech, gaps, pause schedules, pendant settings, single tap, Drive marks), `DriveTest`, `PlacesTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
   `RecordingTest`, `TranscriptionTest`, `ExportPartsTest`, `WindowsTest`, `StorageTest`,
   `ThemeTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
 

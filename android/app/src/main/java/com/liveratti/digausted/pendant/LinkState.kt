@@ -262,10 +262,10 @@ enum class Absence(val words: Int) {
  * user who turns it on is the one who counts them.
  */
 object ButtonPolicy {
-    enum class Action { NOTHING, TOGGLE_MUTE, END_CONVERSATION, ASSISTANT }
+    enum class Action { NOTHING, TOGGLE_MUTE, END_CONVERSATION, ASSISTANT, OPEN_SELF, OPEN_APP }
 
-    /** The jobs a single tap can be given. */
-    enum class SingleTap { NOTHING, END_CONVERSATION, TOGGLE_MUTE, ASSISTANT }
+    /** The jobs a single tap can be given; opening this app or another one since 0.8.0. */
+    enum class SingleTap { NOTHING, END_CONVERSATION, TOGGLE_MUTE, ASSISTANT, OPEN_SELF, OPEN_APP }
 
     fun action(event: OmiButton.Event, holdMutes: Boolean, singleTap: SingleTap = SingleTap.NOTHING): Action = when (event) {
         OmiButton.Event.RELEASE -> if (holdMutes) Action.TOGGLE_MUTE else Action.NOTHING
@@ -275,6 +275,8 @@ object ButtonPolicy {
             SingleTap.END_CONVERSATION -> Action.END_CONVERSATION
             SingleTap.TOGGLE_MUTE -> Action.TOGGLE_MUTE
             SingleTap.ASSISTANT -> Action.ASSISTANT
+            SingleTap.OPEN_SELF -> Action.OPEN_SELF
+            SingleTap.OPEN_APP -> Action.OPEN_APP
         }
         else -> Action.NOTHING
     }

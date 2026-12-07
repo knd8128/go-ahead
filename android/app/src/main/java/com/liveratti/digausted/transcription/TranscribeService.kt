@@ -68,7 +68,7 @@ class TranscribeService : Service() {
             else -> getString(R.string.transcribing_title)
         }
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_stat_mic)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setOngoing(true)

@@ -3,8 +3,11 @@
 Living doc. Last revision: 2026-12-07. Dates are always absolute.
 Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocked on a third party
 
-## Priorities (2026-12-06)
+## Priorities (2026-12-07)
 
+0. 0.8.0 (2026-12-07): the fifth round's small and medium asks, register below. Next from that round
+   when Abraham says: the status map with retry, Drive not waiting for transcription, the
+   disconnections.
 1. 0.7.0 (2026-12-06) on the users' phones: the thirteen asks of the fourth round, register below.
    What only a real pendant and phone can show: the LED and the buzz (whether these firmware builds
    publish the settings and haptic services), the charging flag, the speed and battery after the
@@ -65,6 +68,43 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-07 — Fifth round: a user's asks after 0.7.0 (0.7.0 → 0.8.0)
+
+The user who sent the fourth round confirmed 0.7.0 works on his phone (speed, tabs, charging flag,
+LED off and the pendant's buzz all worked) and sent a fifth list. Abraham sized it with Claude and
+asked for the small and medium asks only; the large ones wait without a date. He also set how the
+users are answered: technical limits of Android or the pendant may be explained, his own reasons
+never.
+
+Built in 0.8.0:
+- **The ongoing notification comes back when cleared** ✅ — Android 14+ lets the user swipe a
+  foreground-service notification away; a delete intent re-posts it while the recording runs.
+- **The app's microphone in the status bar** ✅ — `ic_stat_mic` instead of Android's Bluetooth icon,
+  and the channel moved to «default» importance with no sound (`pendant_visible`): Samsung hides the
+  status-bar icon of «silent» (low) notifications, which is why only Bluetooth's showed. The old
+  channel is deleted.
+- **Colour-blind marks** ✅ — Okabe–Ito hues (blue in Drive, orange pending, magenta failed, violet
+  recording) and a short word on every row, so no state rests on hue alone.
+- **«Grabando» on the open conversation** ✅ — the newest conversation of today that ended less than
+  the split ago.
+- **Location on Today** ✅ — the last point of today (4 decimals) and its time, and when the day's
+  place file last reached Drive (the ledger now keeps an upload time per file).
+- **Single tap** ✅ — the options as a vertical list (the scrolling row cut them off); two new jobs,
+  «Abrir Go Ahead» and «Abrir una app» with an app picker; and the assistant fix: Android refuses a
+  background start silently, so the old «did not throw» check proved nothing, and since Android 15
+  «Display over other apps» only counts while an overlay window is shown. Now: screen on and
+  unlocked → a 1×1 invisible overlay for a moment, then the start; otherwise a full-screen
+  notification (`USE_FULL_SCREEN_INTENT`) opens `TapActivity`, which turns the screen on and starts
+  the target (another app asks to unlock first; the assistant does not). Status: done, unverified
+  with a real pendant.
+- **«Otro…» no longer cut** ✅ — the hour chips wrap (`FlowRow`) instead of scrolling under the icon.
+- **Delete buttons say so** ✅ — «Eliminar lo de más de un mes», «Eliminar entre fechas…». He asked
+  for «Borrar»; «Eliminar» is the product's es-MX verb and the confirmation already says it.
+
+Not built (large; no date): the per-conversation status map with a forced retry; uploading the
+`.ogg` to Drive without waiting for transcription; the diagnosis of 95 disconnections a week and the
+1-minute blocks at the same minute. Status: proposed.
 
 ### 2026-12-06 — Fourth round: thirteen asks from a user (0.6.1 → 0.7.0)
 

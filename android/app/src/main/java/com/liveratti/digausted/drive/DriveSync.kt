@@ -138,8 +138,11 @@ class DriveLedger(private val file: File) {
 
     fun fileId(key: String): String? = files.optJSONObject(key)?.optString("id")?.takeIf { it.isNotEmpty() }
     fun fingerprint(key: String): String? = files.optJSONObject(key)?.optString("fp")
-    fun setFile(key: String, id: String, fingerprint: String) {
-        files.put(key, JSONObject().put("id", id).put("fp", fingerprint))
+    /** When [key] last reached Drive, or 0 for an upload made before 0.8.0 kept the time. */
+    fun uploadedAt(key: String): Long = files.optJSONObject(key)?.optLong("at", 0L) ?: 0L
+
+    fun setFile(key: String, id: String, fingerprint: String, at: Long = System.currentTimeMillis()) {
+        files.put(key, JSONObject().put("id", id).put("fp", fingerprint).put("at", at))
         cleared(key)
         save()
     }

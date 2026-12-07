@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.liveratti.digausted.transcription.ConversationOptions
@@ -193,6 +196,9 @@ class MainActivity : ComponentActivity() {
     private val vibratePhone = mutableStateOf(false)
     private val singleTap = mutableStateOf(SingleTap.NOTHING)
     private val canOverlay = mutableStateOf(true)
+    private val tapAppLabel = mutableStateOf<String?>(null)
+    private val pickingApp = mutableStateOf(false)
+    private val placeNow = mutableStateOf<PlaceNow?>(null)
     private val splitMinutes = mutableIntStateOf(ConversationOptions.DEFAULT_SPLIT_MINUTES)
     private val uploadMinutes = mutableIntStateOf(ConversationOptions.DEFAULT_UPLOAD_MINUTES)
     private var lastPhase = TranscriptionHost.Phase.IDLE
@@ -382,6 +388,11 @@ class MainActivity : ComponentActivity() {
             }.filterValues { it > 0 }
             val model = transcription.models.ready() || transcription.models.bundled()
             val marks = DriveCopy.marks(this)
+            val place = PlaceNow(
+                on = Places.enabled(this),
+                last = Places.of(this).log.places(todayKey).lastOrNull(),
+                uploadedAt = marks.uploadedAt(todayKey, getString(R.string.places_csv_name)),
+            )
             val dropped = synchronized(store) { store.dropped }
             val low = store.lowOnSpace()
             main.post {
@@ -391,6 +402,7 @@ class MainActivity : ComponentActivity() {
                 pending.value = waiting
                 modelAvailable.value = model
                 uploads.value = marks
+                placeNow.value = place
                 this.dropped.value = dropped
                 lowSpace.value = low
             }
@@ -454,9 +466,14 @@ class MainActivity : ComponentActivity() {
         loaded.value.keys.flatMap { rows(it) }.filter { isPicked(it) }.sortedBy { it.startMs }
 
     /** Where a row's audio is with respect to Drive (2026-12-06), as its coloured bar. */
-    private enum class Upload { NONE, PENDING, DONE, FAILED }
+    private enum class Upload { NONE, RECORDING, PENDING, DONE, FAILED }
 
     private fun upload(item: Item): Upload {
+        val now = System.currentTimeMillis()
+        // Still open: the newest conversation of today, ended less than the split ago (0.8.0).
+        if (item.day == today() && now - item.endMs < splitMinutes.intValue * 60_000L &&
+            rows(item.day).maxOfOrNull { it.endMs } == item.endMs
+        ) return Upload.RECORDING
         val d = drive.value
         if (!d.on) return Upload.NONE
         val zone = ZoneId.systemDefault()
@@ -465,7 +482,6 @@ class MainActivity : ComponentActivity() {
         if (marks.uploaded(item.day, name)) return Upload.DONE
         if (marks.failed(item.day, name)) return Upload.FAILED
         // Still being recorded: no mark until it has closed.
-        val now = System.currentTimeMillis()
         if (now - item.endMs < splitMinutes.intValue * 60_000L) return Upload.NONE
         val due = now - item.endMs > (splitMinutes.intValue + uploadMinutes.intValue) * 60_000L + 5 * 60_000L
         return if (due && (d.failed || d.needsSignIn)) Upload.FAILED else Upload.PENDING
@@ -789,6 +805,7 @@ class MainActivity : ComponentActivity() {
         vibratePendant.value = host.settings.vibratePendant
         vibratePhone.value = host.settings.vibratePhone
         singleTap.value = host.settings.singleTap
+        tapAppLabel.value = host.settings.tapPackage?.let { appLabel(it) }
         canOverlay.value = android.provider.Settings.canDrawOverlays(this)
         pauseWindows.value = PauseWindows.windows(this)
         splitMinutes.intValue = ConversationOptions.splitMinutes(this)
@@ -916,6 +933,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (confirmingForget.value) ForgetDialog()
+        if (pickingApp.value) AppPicker()
         confirmingPurge.value?.let { taken ->
             PurgeDialog(taken, { day -> shortDate(day) }, onCancel = { confirmingPurge.value = null }, onDelete = { purge(taken) })
         }
@@ -966,6 +984,38 @@ class MainActivity : ComponentActivity() {
         if (lowSpace.value) Text(stringResource(R.string.low_space), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
         TranscriptionLine()
         Summary()
+        PlaceCard()
+    }
+
+    /**
+     * Where the phone last said it was today, and when the day's place file last reached Drive
+     * (asked for on 2026-12-07): the same numbers the export carries, at a glance.
+     */
+    @Composable
+    private fun PlaceCard() {
+        val p = placeNow.value ?: return
+        Card {
+            Text(stringResource(R.string.place_title), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+            if (!p.on) {
+                Text(stringResource(R.string.place_off), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
+                return@Card
+            }
+            val last = p.last
+            Text(
+                if (last == null) stringResource(R.string.place_none)
+                else stringResource(R.string.place_last, String.format(Locale.US, "%.4f, %.4f", last.latitude, last.longitude), clock(last.atMs)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (last == null) Palette.Meta else Palette.Ink,
+            )
+            if (drive.value.on) {
+                Text(
+                    if (p.uploadedAt > 0) stringResource(R.string.place_uploaded, clock(p.uploadedAt))
+                    else stringResource(R.string.place_not_uploaded),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.Meta,
+                )
+            }
+        }
     }
 
     /**
@@ -1115,7 +1165,7 @@ class MainActivity : ComponentActivity() {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Tally(Palette.Ok, marks.count { it == Upload.DONE }, stringResource(R.string.summary_uploaded))
                         Tally(Palette.Pending, marks.count { it == Upload.PENDING }, stringResource(R.string.summary_pending))
-                        Tally(Palette.Error, marks.count { it == Upload.FAILED }, stringResource(R.string.summary_failed))
+                        Tally(Palette.Failed, marks.count { it == Upload.FAILED }, stringResource(R.string.summary_failed))
                     }
                 }
                 TextButton(
@@ -1239,14 +1289,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The hours of the day, as chips: «Any time», the user's own, and one set right here. */
+    /**
+     * The hours of the day, as chips: «Any time», the user's own, and one set right here. They
+     * wrap onto a second line (0.8.0): in a scrolling row the last chip, «Other…», hid under the
+     * edit icon and looked cut.
+     */
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Composable
     private fun HoursRow() {
         val chosen = hoursFilter.value
         val kept = windows.value
         if (kept.isEmpty() && chosen == null) return
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Chip(selected = chosen == null, onClick = { hoursFilter.value = null }, label = stringResource(R.string.window_any))
@@ -1345,19 +1400,29 @@ class MainActivity : ComponentActivity() {
     private fun ItemRow(item: Item, highlight: String? = null, selectable: Boolean = true) {
         val picked = selectable && isPicked(item)
         val shape = RoundedCornerShape(14.dp)
-        // The bar at its start says where its audio is (2026-12-06): green in Drive, yellow
-        // finished and not there yet, red failed; none while it is still being recorded.
+        // The bar at its start says where its audio is (2026-12-06), and since 0.8.0 a word says
+        // it too, in hues a colour-blind user tells apart: blue in Drive, orange pending,
+        // magenta failed, violet while it is still being recorded.
         val mark = upload(item)
         val bar = when (mark) {
             Upload.DONE -> Palette.Ok
             Upload.PENDING -> Palette.Pending
-            Upload.FAILED -> Palette.Error
+            Upload.FAILED -> Palette.Failed
+            Upload.RECORDING -> Palette.Recording
             Upload.NONE -> null
         }
         val said = when (mark) {
             Upload.DONE -> stringResource(R.string.upload_done)
             Upload.PENDING -> stringResource(R.string.upload_pending)
             Upload.FAILED -> stringResource(R.string.upload_failed)
+            Upload.RECORDING -> stringResource(R.string.upload_recording)
+            Upload.NONE -> null
+        }
+        val tag = when (mark) {
+            Upload.DONE -> stringResource(R.string.upload_tag_done)
+            Upload.PENDING -> stringResource(R.string.upload_tag_pending)
+            Upload.FAILED -> stringResource(R.string.upload_tag_failed)
+            Upload.RECORDING -> stringResource(R.string.upload_recording)
             Upload.NONE -> null
         }
         Row(
@@ -1378,11 +1443,22 @@ class MainActivity : ComponentActivity() {
                 Modifier.weight(1f).padding(start = 11.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    stringResource(R.string.time_range, clock(item.startMs), clock(item.endMs), duration(item.durationMs)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.Meta,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.time_range, clock(item.startMs), clock(item.endMs), duration(item.durationMs)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.Meta,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (tag != null && bar != null) {
+                        Text(
+                            tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = bar,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
+                    }
+                }
                 val c = item.conversation
                 if (c != null) {
                     Text(
@@ -1788,26 +1864,56 @@ class MainActivity : ComponentActivity() {
             HorizontalDivider(color = Palette.Track)
             Text(stringResource(R.string.single_tap), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
             val tap = singleTap.value
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // One option per line (0.8.0): in a single scrolling row the last ones were cut off.
+            Column(Modifier.selectableGroup()) {
                 for ((choice, label) in listOf(
                     SingleTap.NOTHING to R.string.tap_nothing,
                     SingleTap.END_CONVERSATION to R.string.tap_end,
                     SingleTap.TOGGLE_MUTE to R.string.tap_mute,
                     SingleTap.ASSISTANT to R.string.tap_assistant,
+                    SingleTap.OPEN_SELF to R.string.tap_open_self,
+                    SingleTap.OPEN_APP to R.string.tap_open_app,
                 )) {
-                    Chip(
-                        selected = tap == choice,
-                        onClick = {
-                            host.settings.singleTap = choice
-                            singleTap.value = choice
-                            canOverlay.value = android.provider.Settings.canDrawOverlays(this@MainActivity)
-                        },
-                        label = stringResource(label),
-                    )
+                    val text = if (choice == SingleTap.OPEN_APP && tapAppLabel.value != null) {
+                        stringResource(R.string.tap_open_app_named, tapAppLabel.value!!)
+                    } else {
+                        stringResource(label)
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = tap == choice,
+                                role = androidx.compose.ui.semantics.Role.RadioButton,
+                                onClick = {
+                                    if (choice == SingleTap.OPEN_APP && host.settings.tapPackage == null) {
+                                        pickingApp.value = true
+                                    } else {
+                                        host.settings.singleTap = choice
+                                        singleTap.value = choice
+                                    }
+                                    canOverlay.value = android.provider.Settings.canDrawOverlays(this@MainActivity)
+                                },
+                            )
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(selected = tap == choice, onClick = null)
+                        Text(text, style = MaterialTheme.typography.bodyLarge, color = Palette.Ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                    }
                 }
             }
-            if (tap == SingleTap.ASSISTANT && !canOverlay.value) {
-                Text(stringResource(R.string.tap_assistant_needs), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
+            if (tap == SingleTap.OPEN_APP) {
+                TextButton(onClick = { pickingApp.value = true }, contentPadding = PaddingValues(0.dp)) {
+                    Text(stringResource(R.string.tap_pick_app), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                }
+            }
+            if (tap in OPENS_A_SCREEN && !canOverlay.value) {
+                Text(
+                    stringResource(if (tap == SingleTap.ASSISTANT) R.string.tap_assistant_needs else R.string.tap_open_needs),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.Error,
+                )
                 TextButton(
                     onClick = {
                         runCatching {
@@ -1899,6 +2005,52 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun appLabel(pkg: String): String? = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull()
+
+    /** The apps the single tap can open: every one with a launcher icon, by name (0.8.0). */
+    @Composable
+    private fun AppPicker() {
+        val apps = remember {
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            packageManager.queryIntentActivities(launcher, 0)
+                .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
+                .filter { it.first != packageName }
+                .distinctBy { it.first }
+                .sortedWith(compareBy(java.text.Collator.getInstance(Locale.getDefault())) { it.second })
+        }
+        AlertDialog(
+            onDismissRequest = { pickingApp.value = false },
+            containerColor = Palette.Card,
+            title = { Text(stringResource(R.string.tap_pick_app), style = MaterialTheme.typography.titleMedium) },
+            text = {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(420.dp)) {
+                    items(apps.size) { i ->
+                        val (pkg, label) = apps[i]
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Palette.Ink,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    host.settings.tapPackage = pkg
+                                    host.settings.singleTap = SingleTap.OPEN_APP
+                                    singleTap.value = SingleTap.OPEN_APP
+                                    tapAppLabel.value = label
+                                    pickingApp.value = false
+                                }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pickingApp.value = false }) { Text(stringResource(R.string.cancel), color = Palette.AccentDark) } },
+        )
+    }
+
     // -- parts ---------------------------------------------------------------------------
 
     // -- formatting ----------------------------------------------------------------------
@@ -1964,6 +2116,9 @@ class MainActivity : ComponentActivity() {
         return "…" + text.substring(at - 40).take(160)
     }
 
+    /** Today's place line: whether places are on, the last fix today, the file's last upload. */
+    private data class PlaceNow(val on: Boolean, val last: com.liveratti.digausted.recording.Place?, val uploadedAt: Long)
+
     private companion object {
         /** The pendant's advertised name when it has not told us its own yet. */
         const val DEFAULT_PENDANT_NAME = "Omi"
@@ -1971,5 +2126,7 @@ class MainActivity : ComponentActivity() {
         const val LED_OFF = 0
         const val LED_LOW = 10
         const val LED_NORMAL = 50
+        /** The single-tap jobs that bring a screen up, which Android allows only with the overlay permission. */
+        val OPENS_A_SCREEN = setOf(SingleTap.ASSISTANT, SingleTap.OPEN_SELF, SingleTap.OPEN_APP)
     }
 }

@@ -227,6 +227,8 @@ object DriveCopy {
     class Marks(private val ledger: DriveLedger?) {
         fun uploaded(day: String, name: String): Boolean = ledger?.fileId("$day/$name") != null
         fun failed(day: String, name: String): Boolean = ledger?.hasFailed("$day/$name") == true
+        /** When the file last reached Drive (0 if not, or not known), for Today's place line (0.8.0). */
+        fun uploadedAt(day: String, name: String): Long = ledger?.uploadedAt("$day/$name") ?: 0L
     }
 
     fun marks(context: Context): Marks =

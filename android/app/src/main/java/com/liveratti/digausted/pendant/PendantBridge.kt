@@ -63,6 +63,7 @@ class PendantBridge(
     private val onResumedByCap: () -> Unit,
     /** The single tap's «voice assistant»: the host opens it, the bridge only asks. */
     private val onAssistant: () -> Unit = {},
+    private val onOpen: (ButtonPolicy.Action) -> Unit = {},
     /** The buzz on the phone, when the user asked for it. */
     private val onPhoneBuzz: (List<Int>) -> Unit = {},
     /** The hours in which nothing is recorded, read again on every tick. */
@@ -695,6 +696,10 @@ class PendantBridge(
             ButtonPolicy.Action.ASSISTANT -> {
                 buzz(Feedback.Kind.SINGLE)
                 onAssistant()
+            }
+            ButtonPolicy.Action.OPEN_SELF, ButtonPolicy.Action.OPEN_APP -> {
+                buzz(Feedback.Kind.SINGLE)
+                onOpen(ButtonPolicy.action(event, settings.holdMutes, settings.singleTap))
             }
             ButtonPolicy.Action.NOTHING -> Unit
         }

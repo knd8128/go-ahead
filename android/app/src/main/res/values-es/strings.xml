@@ -153,9 +153,9 @@
     <string name="storage_span">Del %1$s al %2$s</string>
     <string name="storage_span_one">Solo el %1$s</string>
     <string name="storage_empty">Todavía no hay nada grabado en este celular.</string>
-    <string name="storage_delete_months">Lo de más de %1$d meses</string>
-    <string name="storage_delete_month">Lo de más de un mes</string>
-    <string name="storage_delete_range">Elegir fechas…</string>
+    <string name="storage_delete_months">Eliminar lo de más de %1$d meses</string>
+    <string name="storage_delete_month">Eliminar lo de más de un mes</string>
+    <string name="storage_delete_range">Eliminar entre fechas…</string>
     <string name="storage_nothing_there">No se grabó nada en esas fechas.</string>
     <string name="storage_confirm_title">¿Eliminar estas grabaciones?</string>
     <string name="storage_confirm_body">%1$d días: %2$s de audio y su texto se van de este celular para siempre. Lo que ya exportaste o se copió a Drive se queda donde está.</string>
@@ -268,4 +268,22 @@
     <string name="action_pause_pendant">Pausar collar</string>
     <string name="action_turn_on_pendant">Activar collar</string>
     <string name="summary_waiting">%1$s en espera de transcribir</string>
+    <!-- 0.8.0 -->
+    <string name="upload_recording">Grabando</string>
+    <string name="upload_tag_done">Drive</string>
+    <string name="upload_tag_pending">Pendiente</string>
+    <string name="upload_tag_failed">Error</string>
+    <string name="tap_open_self">Abrir Go Ahead</string>
+    <string name="tap_open_app">Abrir una app</string>
+    <string name="tap_open_app_named">Abrir %1$s</string>
+    <string name="tap_pick_app">Elegir la app</string>
+    <string name="tap_open_needs">Para abrir una app con la pantalla apagada, Android pide «Mostrar sobre otras apps».</string>
+    <string name="place_title">Ubicación</string>
+    <string name="place_last">Último punto %1$s a las %2$s</string>
+    <string name="place_none">Todavía no hay punto hoy</string>
+    <string name="place_uploaded">Archivo de ubicaciones en Drive a las %1$s</string>
+    <string name="place_not_uploaded">El archivo de ubicaciones todavía no está en Drive</string>
+    <string name="place_off">Apagado. Configuración → Guardar dónde se grabó.</string>
+    <string name="channel_tap">Toque en el collar</string>
+    <string name="tap_notice">Abriendo lo que hace el toque</string>
 </resources>

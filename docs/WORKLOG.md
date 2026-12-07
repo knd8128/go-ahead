@@ -3,6 +3,29 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-07 — 0.8.0: a user's fifth round, small and medium asks
+
+**Done** — A user confirmed 0.7.0 on his phone (speed, tabs, charging flag, LED off and the pendant's
+buzz worked) and sent a fifth list. Abraham asked for the small and medium asks only (register
+2026-12-07). Built as 0.8.0 (code 10): the ongoing notification re-posted when cleared and shown on a
+«default», soundless channel with the app's microphone icon (`ic_stat_mic`); colour-blind upload
+marks (Okabe–Ito) with a word on every row and a violet «Grabando» on the open conversation; a
+location card on Today (last point today, and when the day's place file reached Drive — `DriveLedger`
+now keeps an upload time); the single tap as a vertical list with «Abrir Go Ahead» and «Abrir una app»
+(app picker); the assistant fix through `BackgroundStart` (overlay window when the screen is on, a
+full-screen notification and `TapActivity` otherwise); the hour chips wrap so «Otro…» is never cut;
+the delete buttons say «Eliminar». 135 JVM tests (`ReleaseEightTest` new). Emulator
+(Medium_Phone_API_36.1, es-MX): the place card, the six single-tap options, the picker («Abrir
+Chrome»), the notification on channel `pendant_visible` with the new icon outside «Silent».
+
+**Decided** — See the register. «Eliminar», not the «Borrar» he wrote: the product's verb.
+
+**Pending** — On a real phone and pendant: the single tap reaching the assistant or an app with the
+screen on and off; the notification coming back after «Borrar» on Samsung (a Pixel never lets the
+user clear it, so the emulator cannot show it). The large asks of the round, when Abraham says.
+
+**Blocked** — Nothing.
+
 ## 2026-12-06 — 0.7.0: a user's thirteen asks
 
 **Done** — Abraham asked for them to be attended. A user's thirteen numbered asks (register

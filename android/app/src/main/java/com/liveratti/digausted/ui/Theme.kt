@@ -46,9 +46,15 @@ class Shades(
     val Track: Color,
     val NavBar: Color,
     val Error: Color,
-    /** The upload mark of a conversation (2026-12-06): in Drive, and finished but not there yet. */
+    /**
+     * The upload mark of a conversation. Since 0.8.0 (asked for by a colour-blind user) the four
+     * hues come from the Okabe–Ito set — blue in Drive, orange pending, magenta failed, violet
+     * recording — and every mark also carries a word, so no state rests on hue alone.
+     */
     val Ok: Color,
     val Pending: Color,
+    val Failed: Color,
+    val Recording: Color,
     val dark: Boolean,
 )
 
@@ -66,8 +72,10 @@ val LightShades = Shades(
     Track = Color(0xFFE2E0DA),
     NavBar = Color(0xFFEDEBE6),
     Error = Color(0xFFB3261E),
-    Ok = Color(0xFF2E7D32),
-    Pending = Color(0xFFA0760A),
+    Ok = Color(0xFF0072B2),
+    Pending = Color(0xFFD55E00),
+    Failed = Color(0xFFC2185B),
+    Recording = Color(0xFF6A3FB5),
     dark = false,
 )
 
@@ -91,8 +99,10 @@ val DarkShades = Shades(
     Track = Color(0xFF3A363D),
     NavBar = Color(0xFF1A181D),
     Error = Color(0xFFF2B8B5),
-    Ok = Color(0xFF81C995),
-    Pending = Color(0xFFF2C14E),
+    Ok = Color(0xFF56B4E9),
+    Pending = Color(0xFFE69F00),
+    Failed = Color(0xFFF06292),
+    Recording = Color(0xFFB39DDB),
     dark = true,
 )
 
