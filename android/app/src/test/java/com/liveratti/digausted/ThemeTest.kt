@@ -52,6 +52,11 @@ class ThemeTest {
         val graphics = listOf(
             "the accent line on paper" to (shades.AccentLine to shades.Paper),
             "the accent line on a card" to (shades.AccentLine to shades.Card),
+            "the in-Drive bar on a card" to (shades.Ok to shades.Card),
+            "the not-uploaded bar on a card" to (shades.Pending to shades.Card),
+            "the failed bar on a card" to (shades.Error to shades.Card),
+            "the in-Drive bar on paper" to (shades.Ok to shades.Paper),
+            "the not-uploaded bar on paper" to (shades.Pending to shades.Paper),
             "the accent line on the nav bar" to (shades.AccentLine to shades.NavBar),
             "a progress bar on its track" to (shades.AccentLine to shades.AccentSoft),
         )

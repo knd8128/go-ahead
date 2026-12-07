@@ -142,7 +142,7 @@
 
     <!-- Hours of the day: named windows the user filters by (0.5.0) -->
     <string name="windows_section">Hours of the day</string>
-    <string name="windows_note">Pick a range on Today and only the conversations of those hours are listed, every day. The names and the hours are yours to change.</string>
+    <string name="windows_note">Pick a schedule in Transcripts and only the conversations of those hours are listed, every day. The names and hours are yours to change.</string>
     <string name="window_work">Work</string>
     <string name="window_personal">Personal</string>
     <string name="window_any">Any time</string>
@@ -233,4 +233,60 @@
     <string name="notification_stop">Stop</string>
     <string name="status_backed_up">%1$s \u00B7 backed up %2$s</string>
     <string name="status_backup_waiting">%1$s \u00B7 not backed up yet</string>
+
+    <!-- 0.7.0 (2026-12-06): four tabs, the day at a time, the pendant's light, buzz and tap. -->
+    <string name="tab_transcripts">Transcripts</string>
+    <string name="summary_title">Today so far</string>
+    <string name="summary_recorded">%1$s recorded</string>
+    <string name="summary_conversations">%1$d conversations</string>
+    <string name="summary_conversation_one">1 conversation</string>
+    <string name="summary_uploaded">In Drive</string>
+    <string name="summary_pending">Not uploaded</string>
+    <string name="summary_failed">With error</string>
+    <string name="summary_see_all">See today\'s conversations</string>
+    <string name="action_phone_mic">Record with phone</string>
+    <string name="action_phone_mic_stop">Stop phone</string>
+    <string name="more_info">More information</string>
+    <string name="info_title">These buttons</string>
+    <string name="info_transcription_off">Transcription off</string>
+    <string name="info_pendant">The pendant stops recording until you turn it on again.</string>
+    <string name="ok">OK</string>
+    <string name="status_scheduled">Paused by schedule until %1$s</string>
+    <string name="card_paused_schedule">Paused by schedule</string>
+    <string name="charging">charging</string>
+    <string name="not_charging">not charging</string>
+    <string name="card_connected_battery_charge">%1$s connected · battery %2$d\u00A0%% · %3$s</string>
+    <string name="status_with_battery_charge">%1$s · battery %2$d\u00A0%% · %3$s</string>
+    <string name="day_previous">Previous day</string>
+    <string name="day_next">Next day</string>
+    <string name="day_empty">Nothing was recorded this day.</string>
+    <string name="day_recorded">%1$s recorded</string>
+    <string name="filters_edit">Edit schedules</string>
+    <string name="filters_title">Schedules to filter</string>
+    <string name="upload_done">In Drive</string>
+    <string name="upload_pending">Not uploaded yet</string>
+    <string name="upload_failed">Upload failed</string>
+    <string name="pause_section">Pause schedules</string>
+    <string name="pause_note">Nothing is recorded during these hours, every day, from the pendant or the phone. Recording comes back on its own when they end.</string>
+    <string name="pause_default_name">Pause</string>
+    <string name="pause_add">Add schedule</string>
+    <string name="led_label">Pendant light</string>
+    <string name="led_off">Off</string>
+    <string name="led_low">Low</string>
+    <string name="led_normal">Normal</string>
+    <string name="vibrate_pendant">Vibrate the pendant on each action</string>
+    <string name="vibrate_phone">Vibrate the phone too</string>
+    <string name="vibrate_note">One short buzz: a single tap. Two: the conversation closed. One long: muted. Three: recording again.</string>
+    <string name="single_tap">Single tap</string>
+    <string name="tap_nothing">Nothing</string>
+    <string name="tap_end">Close conversation</string>
+    <string name="tap_mute">Mute</string>
+    <string name="tap_assistant">Voice assistant</string>
+    <string name="tap_assistant_needs">To open the assistant with the screen off, Android needs «Display over other apps».</string>
+    <string name="tap_assistant_allow">Allow</string>
+    <string name="split_label">Close a conversation after this much silence</string>
+    <string name="upload_wait_label">Upload to Drive this long after it closes</string>
+    <string name="action_pause_pendant">Pause pendant</string>
+    <string name="action_turn_on_pendant">Turn on pendant</string>
+    <string name="summary_waiting">%1$s waiting to be transcribed</string>
 </resources>

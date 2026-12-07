@@ -53,10 +53,18 @@ class MicService : Service() {
             PendantService.sync(this)
         }
         val mic = MicRecorder { chunk ->
+            // Inside a pause by schedule nothing is filed (2026-12-06), from either microphone.
+            val chunkStart = Math.round(chunk.startedAt * 1000)
+            if (com.liveratti.digausted.transcription.PauseWindows.active(
+                    com.liveratti.digausted.transcription.PauseWindows.windows(this), chunkStart) != null) {
+                Mic.publish(Mic.State(recording = true, heardMs = recorder?.heardMs ?: 0))
+                return@MicRecorder
+            }
             val ok = synchronized(store) { store.file(chunk, AudioStore.PHONE) }
             if (!ok) Log.w(TAG, "a chunk from the phone did not reach the disk whole")
             val startMs = Math.round(chunk.startedAt * 1000)
             places.onChunk(startMs, startMs + chunk.packets.sumOf { OggOpus.samples48k(it).toLong() } / 48)
+            com.liveratti.digausted.transcription.SpeechMarker.onChunk(this)
             com.liveratti.digausted.drive.DriveJob.afterAudio(this)
             Mic.publish(Mic.State(recording = true, heardMs = recorder?.heardMs ?: 0))
         }
@@ -125,7 +133,13 @@ class MicService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.mic_recording_for, String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)))
+            .setContentText(
+                com.liveratti.digausted.transcription.PauseWindows.endOf(
+                    com.liveratti.digausted.transcription.PauseWindows.windows(this), System.currentTimeMillis(), java.time.ZoneId.systemDefault(),
+                )?.let { until ->
+                    getString(R.string.status_scheduled, java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5))
+                } ?: getString(R.string.mic_recording_for, String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)),
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))

@@ -36,9 +36,10 @@ private const val TAG = "digausted.pendant"
  * chunks and put each on THIS PHONE'S DISK ([AudioStore]). What was removed in the
  * port: the uploader and every network path (ADR 0001: nothing leaves the phone).
  *
- * ⚠️⚠️ **It writes nothing to the pendant but its own subscriptions** (CCCD
- * descriptors). No clock, no mic gain, no LED, no haptic, and **no OTA, DFU or
- * update door of any kind**; `PendantLinkTest` walls the source.
+ * ⚠️⚠️ **It writes to the pendant only its own subscriptions (CCCD descriptors)
+ * and the two settings the user sets by hand: the LED's brightness and a buzz of
+ * the haptic motor** ([OmiSettings.WRITABLE], ADR 0005). No clock, no mic gain,
+ * and **no OTA, DFU or update door of any kind**; `PendantLinkTest` walls the source.
  *
  * When the pendant stops answering — a lost GATT callback, a discovery that
  * never returns, an audio subscription nobody confirmed — [DiscoveryWatchdog]
@@ -60,6 +61,12 @@ class PendantBridge(
     private val store: AudioStore,
     private val onStatus: (Status) -> Unit,
     private val onResumedByCap: () -> Unit,
+    /** The single tap's «voice assistant»: the host opens it, the bridge only asks. */
+    private val onAssistant: () -> Unit = {},
+    /** The buzz on the phone, when the user asked for it. */
+    private val onPhoneBuzz: (List<Int>) -> Unit = {},
+    /** The hours in which nothing is recorded, read again on every tick. */
+    private val pauseWindows: () -> List<com.liveratti.digausted.transcription.TimeWindow> = { emptyList() },
 ) {
     enum class Link { IDLE, BLUETOOTH_OFF, SCANNING, CONNECTING, CONNECTED }
 
@@ -80,6 +87,10 @@ class PendantBridge(
         val discoveryAttempts: Int = 0,
         /** Asked and relinked as often as allowed: the screen says it stopped insisting. */
         val discoveryGaveUp: Boolean = false,
+        /** The pendant on its charger: true, false, or null when it does not say. */
+        val charging: Boolean? = null,
+        /** A pause by schedule in force (2026-12-06): when it ends, epoch ms. */
+        val scheduledUntil: Long? = null,
     )
 
     private val app = context.applicationContext
@@ -96,6 +107,11 @@ class PendantBridge(
     private var gatt: BluetoothGatt? = null
     private var scanning: ScanCallback? = null
     private var audio: BluetoothGattCharacteristic? = null
+    private var led: BluetoothGattCharacteristic? = null
+    private var haptic: BluetoothGattCharacteristic? = null
+    /** Whether a pause by schedule holds the audio now; decided on every tick. */
+    private var scheduled = false
+    private var scheduledUntil: Long? = null
     private var codecAccepted = false
     private var assembler = PacketAssembler()
     private val cutter = ChunkCutter()
@@ -146,6 +162,7 @@ class PendantBridge(
         running = true
         stopping = false
         app.registerReceiver(bluetoothState, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+        checkSchedule(System.currentTimeMillis(), quiet = true)
         handler.postDelayed(tick, TICK_MS)
         connectOrScan()
     }
@@ -183,11 +200,14 @@ class PendantBridge(
         publish(status.copy(link = Link.IDLE))
     }
 
+    /** The user moved the LED slider: written now when connected, and on every connect after. */
+    fun applyLed() = handler.post { writeLed() }
+
     /** «Volver a grabar» from the user's screen. ⚠️ The screen can only END a mute, never start one. */
     fun unmute() = handler.post {
         if (mute.unmute(System.currentTimeMillis())) {
             settings.saveMute(mute)
-            resumeAudio()
+            if (!scheduled) resumeAudio()
         }
     }
 
@@ -298,6 +318,14 @@ class PendantBridge(
             }
         }
 
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, gattStatus: Int) {
+            handler.post {
+                if (g !== gatt) return@post
+                ops.done("write:${c.uuid}")
+                if (gattStatus != BluetoothGatt.GATT_SUCCESS) Log.i(TAG, "write ${c.uuid} failed: GATT $gattStatus")
+            }
+        }
+
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, gattStatus: Int) {
             handler.post {
                 if (g !== gatt) return@post
@@ -321,6 +349,7 @@ class PendantBridge(
                     Omi.AUDIO_DATA -> onAudio(bytes)
                     Omi.BATTERY_LEVEL -> bytes.firstOrNull()?.let { publish(status.copy(battery = it.toInt() and 0xFF)) }
                     OmiButton.EVENT -> onButton(bytes)
+                    OmiSettings.CHARGING -> publish(status.copy(charging = OmiSettings.charging(bytes)))
                 }
             }
         }
@@ -409,9 +438,12 @@ class PendantBridge(
         servicesSeen = servicesSeen,
         codecAccepted = codecAccepted,
         codecRefused = status.codecRefusal != null,
-        muted = mute.isMuted(now),
+        muted = silenced(now),
         audioSubscribed = audioSubscribed,
     )
+
+    /** The user's hold or a pause by schedule: either way no audio is wanted. */
+    private fun silenced(now: Long): Boolean = mute.isMuted(now) || scheduled
 
     /** Rerun the whole chain: services, codec read, subscriptions. A stalled line goes with it. */
     private fun ask(g: BluetoothGatt, attempt: Int) {
@@ -443,12 +475,14 @@ class PendantBridge(
     private fun clearLink() {
         gatt = null
         audio = null
+        led = null
+        haptic = null
         codecAccepted = false
         servicesSeen = false
         audioSubscribed = false
         audioWant = null
         ops.clear()
-        status = status.copy(battery = null, hasButton = false, discoveryAttempts = 0)
+        status = status.copy(battery = null, hasButton = false, discoveryAttempts = 0, charging = null)
     }
 
     // -- discovery: reads and subscriptions, one at a time ----------------------------------
@@ -472,6 +506,45 @@ class PendantBridge(
             subscribe(g, event, true)
             publish(status.copy(hasButton = true))
         }
+        g.getService(OmiSettings.SERVICE)?.let { settingsService ->
+            led = settingsService.getCharacteristic(OmiSettings.LED_DIM)
+            settingsService.getCharacteristic(OmiSettings.CHARGING)?.let { charging ->
+                ops.enqueue("read:${charging.uuid}") { g.readCharacteristic(charging) }
+                subscribe(g, charging, true)
+            }
+        }
+        haptic = g.getService(OmiSettings.HAPTIC_SERVICE)?.getCharacteristic(OmiSettings.HAPTIC)
+        writeLed()
+    }
+
+    // -- the two settings the user writes by hand (ADR 0005) ---------------------------------
+
+    private fun writeLed() {
+        val level = settings.ledLevel
+        if (level == PendantSettings.LED_UNTOUCHED) return
+        led?.let { writeSetting(it, OmiSettings.led(level)) }
+    }
+
+    /** The answer to a gesture: on the pendant and/or the phone, as the user chose. */
+    private fun buzz(kind: Feedback.Kind) {
+        val pulses = Feedback.pulses(kind)
+        if (settings.vibratePhone) onPhoneBuzz(pulses)
+        if (!settings.vibratePendant) return
+        val c = haptic ?: return
+        var at = 0L
+        for (p in pulses) {
+            handler.postDelayed({ if (haptic === c) writeSetting(c, OmiSettings.pulse(p)) }, at)
+            at += Feedback.millis(p) + Feedback.GAP_MS
+        }
+    }
+
+    /** ⚠️ The ONE door for a characteristic write, and only to [OmiSettings.WRITABLE]. */
+    private fun writeSetting(c: BluetoothGattCharacteristic, value: ByteArray) {
+        if (c.uuid !in OmiSettings.WRITABLE) return
+        val g = gatt ?: return
+        ops.enqueue("write:${c.uuid}") {
+            g.writeCharacteristic(c, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS
+        }
     }
 
     private fun onRead(c: BluetoothGattCharacteristic, value: ByteArray?) {
@@ -485,6 +558,7 @@ class PendantBridge(
                 is CodecVerdict.Refused -> refuse(verdict)
             }
             Omi.BATTERY_LEVEL -> value?.firstOrNull()?.let { publish(status.copy(battery = it.toInt() and 0xFF)) }
+            OmiSettings.CHARGING -> publish(status.copy(charging = OmiSettings.charging(value)))
         }
     }
 
@@ -498,7 +572,7 @@ class PendantBridge(
     private fun subscribeAudioIfWanted(): Boolean {
         val g = gatt ?: return false
         val c = audio ?: return false
-        if (!codecAccepted || mute.isMuted(System.currentTimeMillis())) return false
+        if (!codecAccepted || silenced(System.currentTimeMillis())) return false
         subscribe(g, c, true)
         return true
     }
@@ -520,7 +594,7 @@ class PendantBridge(
     private fun onAudio(notification: ByteArray) {
         // In-flight notifications after the user's hold are dropped, never forwarded: a
         // mute that leaks its first second is not a mute.
-        if (mute.isMuted(System.currentTimeMillis())) return
+        if (silenced(System.currentTimeMillis())) return
         val now = System.currentTimeMillis()
         for (frame in assembler.ingest(notification)) {
             cutter.append(frame, now / 1000.0)?.let(::file)
@@ -551,6 +625,7 @@ class PendantBridge(
         val startMs = Math.round(chunk.startedAt * 1000)
         val heardMs = chunk.packets.sumOf { OggOpus.samples48k(it).toLong() } / 48
         Places.of(app).onChunk(startMs, startMs + heardMs)
+        com.liveratti.digausted.transcription.SpeechMarker.onChunk(app)
         com.liveratti.digausted.drive.DriveJob.afterAudio(app)
     }
 
@@ -560,12 +635,38 @@ class PendantBridge(
         checkReadiness()
         if (mute.expireIfDue(now) == Mute.EndedBy.CAP) {
             settings.saveMute(mute)
-            resumeAudio()
+            if (!scheduled) resumeAudio()
             // ⚠️ The one moment that owes the user a signal the user can see: a resume nobody
             // was told about is the failure the design forbids.
             onResumedByCap()
         }
+        checkSchedule(now)
         publish(status)
+    }
+
+    /** A pause by schedule begins or ends on the tick after its minute (≤ 10 s late). */
+    private fun checkSchedule(now: Long, quiet: Boolean = false) {
+        val windows = pauseWindows()
+        val inside = com.liveratti.digausted.transcription.PauseWindows.active(windows, now) != null
+        scheduledUntil = if (inside) com.liveratti.digausted.transcription.PauseWindows.endOf(windows, now) else null
+        if (inside == scheduled) return
+        if (quiet) {
+            scheduled = inside
+            return
+        }
+        if (inside) {
+            // What was heard before the pause is on disk before the pause is anything.
+            flushAndCut()
+            scheduled = true
+            pauseAudio()
+            buzz(Feedback.Kind.PAUSED_BY_SCHEDULE)
+        } else {
+            scheduled = false
+            if (!mute.isMuted(now)) {
+                resumeAudio()
+                buzz(Feedback.Kind.RESUMED)
+            }
+        }
     }
 
     // -- the button ----------------------------------------------------------------------------
@@ -575,19 +676,25 @@ class PendantBridge(
             Log.i(TAG, "unknown button payload (${data.size} bytes)")
             return
         }
-        when (ButtonPolicy.action(event, settings.holdMutes)) {
+        when (ButtonPolicy.action(event, settings.holdMutes, settings.singleTap)) {
             ButtonPolicy.Action.TOGGLE_MUTE -> {
                 val now = System.currentTimeMillis()
                 // Everything before the hold is kept (not retroactive).
                 if (!mute.isMuted(now)) flushAndCut()
                 val muted = mute.hold(now, settings.muteCapMinutes)
                 settings.saveMute(mute)
-                if (muted) pauseAudio() else resumeAudio()
+                if (muted) pauseAudio() else if (!scheduled) resumeAudio()
+                buzz(if (muted) Feedback.Kind.MUTED else Feedback.Kind.RESUMED)
             }
             ButtonPolicy.Action.END_CONVERSATION -> {
                 // The words before the tap are on disk before the tap is anything.
                 cutter.cut()?.let(::file)
                 synchronized(store) { store.endConversation(System.currentTimeMillis()) }
+                buzz(Feedback.Kind.CONVERSATION_ENDED)
+            }
+            ButtonPolicy.Action.ASSISTANT -> {
+                buzz(Feedback.Kind.SINGLE)
+                onAssistant()
             }
             ButtonPolicy.Action.NOTHING -> Unit
         }
@@ -620,11 +727,12 @@ class PendantBridge(
             absence = Absence.at(now, links, mute),
         )
         status = n.copy(
+            scheduledUntil = if (scheduled) scheduledUntil ?: now else null,
             ready = n.link == Link.CONNECTED && LinkReadiness.ready(
                 servicesSeen = servicesSeen,
                 codecAccepted = codecAccepted,
                 codecRefused = n.codecRefusal != null,
-                muted = mute.isMuted(now),
+                muted = silenced(now),
                 audioSubscribed = audioSubscribed,
             ),
         )

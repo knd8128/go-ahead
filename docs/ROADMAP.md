@@ -1,17 +1,16 @@
 # Roadmap and decision register
 
-Living doc. Last revision: 2026-12-02. Dates are always absolute.
+Living doc. Last revision: 2026-12-06. Dates are always absolute.
 Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocked on a third party
 
-## Priorities (2026-12-02)
+## Priorities (2026-12-06)
 
-1. 0.7.0 with Leo's four asks, all agreed 2026-12-02: pause by schedule, the coloured upload bar,
-   a configurable upload wait, and a configurable conversation split by speech (VAD on the phone in
-   bridge mode) — register below. Then the users on 0.6.1:
-   the audio reaching Drive with transcription off is ✅ seen on a user's phone (2026-12-02, 14:55–19:04
-   uploaded 19:57); still open: whether the place file now fills on
-   a real phone (the one thing 0.5.0 got wrong), whether the app survives their phones' sleeping of it, and Parakeet's speed and battery
-   on their phones. (A real day already ran on a user's phone, 2026-11-30.)
+1. 0.7.0 (2026-12-06) on the users' phones: the thirteen asks of the fourth round, register below.
+   What only a real pendant and phone can show: the LED and the buzz (whether these firmware builds
+   publish the settings and haptic services), the charging flag, the speed and battery after the
+   per-day loading, and the split by speech on a pendant that streams all day. Still open from
+   earlier: whether the place file fills on a real phone, whether the app survives their phones'
+   sleeping of it, and Parakeet's speed and battery on their phones.
 2. Phase 1 gap check on a full day, then the offline-storage sync.
 3. Google Drive automatic copy: released in 0.4.0 (2026-12-01); next, see it run on a user's phone with their own account.
 4. Close Phase 0: the `family` set (the users' own pendant audio), then accept ADR 0002.
@@ -66,6 +65,44 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-06 — Fourth round: thirteen asks from a user (0.6.1 → 0.7.0)
+
+A user sent thirteen numbered asks and wanted each one answered by number: app or firmware, plan and
+order. Abraham asked for them to be attended. **All thirteen are app-side**; none needs a
+firmware change. Built in 0.7.0 unless marked otherwise.
+
+1. **Slow, hot, battery** (the app at 25 % of a day's battery with 7 min on screen). Cause found: the
+   screen re-listed every chunk of every day on the main thread once a second, and re-read every
+   day's text every 10 s. ✅ It now reads only the day shown (`Days.read`), the search index only on
+   the search tab, and Drive skips finished days. The background cost of streaming over BLE all day is
+   unmeasured; to be seen on their phones.
+2. **Four tabs** Hoy · Transcripciones · Buscar · Configuración ✅. Transcripciones shows one day, with
+   arrows and the calendar; «Seleccionar» lives there.
+3. **Small buttons in a row with ⓘ** ✅ (each explanation under its button's name).
+4. **Hoy as a dashboard** ✅: status, buttons, minutes and conversations of the day, in Drive / not
+   uploaded / failed.
+5. **Hour filters in Transcripciones, kept across days** ✅ (edited from the filter icon there).
+6. **Pause schedules** ✅ in Configuración with the same editor. The pendant's audio is not subscribed
+   inside a window (`PendantBridge.checkSchedule`); the phone's mic files nothing. ⚠️ The phone's mic
+   stays open (Android's green dot) inside a window; stopping and restarting it is a follow-up.
+7. **Coloured bar per conversation** ✅ green in Drive, yellow not yet, red failed (the ledger marks a
+   failed upload; an overdue one with Drive failing or signed out is red too). Ok/Pending colours pass
+   3:1 on both grounds (`ThemeTest`).
+8. **Upload wait** ✅ 1, 3, 5 or 15 min (default 5).
+9. **Charging next to the battery** ✅ (`19B10013`, notify), in Hoy and the notification.
+10. **LED off or low** ✅ Apagada 0 / Baja 10 / Normal 50 — ADR 0005.
+11. **Buzz on each action** ✅ on the pendant (`CAB1AB96`, a pattern per action) and/or the phone —
+    ADR 0005. Off by default.
+12. **Single tap configurable** ✅ nothing (default) / close conversation / mute / the phone's voice
+    assistant (needs «Mostrar sobre otras apps» to open with the screen off).
+13. **Split at 1 min** ✅ 1/2/3/5/10 min, and with transcription off the phone hears the silence
+    (Silero VAD) instead of waiting for a hole the pendant never leaves — ADR 0004 follow-up. The user
+    listed it as waiting on firmware; it is not.
+
+Decided (Claude): the pendant writes stay at two characteristics behind one guarded function, with the
+source wall kept in `PendantLinkTest` (ADR 0005); mic gain, clock and any update door stay out. The
+`#B8860B` yellow failed 3:1 on paper and became `#A0760A`.
 
 ### 2026-12-02 (16:37) — Leo's first feedback on 0.6.0
 

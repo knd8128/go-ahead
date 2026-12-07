@@ -254,21 +254,57 @@ enum class Absence(val words: Int) {
 }
 
 /**
- * What each gesture does — the gesture table, fixed in code, no menu.
+ * What each gesture does. The double tap cuts the chunk in hand and records a conversation end
+ * in the store: Phase 2 transcribes per conversation, and this is the boundary given by hand.
  *
- * ⚠️ The single tap («marcar este momento») is ABSENT, not off: Phase 2 ships
- * only after a week of false-tap counts says it can. The double tap cuts the
- * chunk in hand and records a conversation end in the store: Phase 2 transcribes
- * per conversation, and this is the boundary given by hand.
+ * The single tap does nothing unless the user gives it a job in Settings (2026-12-06, asked
+ * for by a user): it was held back until false taps could be counted, so it ships OFF and the
+ * user who turns it on is the one who counts them.
  */
 object ButtonPolicy {
-    enum class Action { NOTHING, TOGGLE_MUTE, END_CONVERSATION }
+    enum class Action { NOTHING, TOGGLE_MUTE, END_CONVERSATION, ASSISTANT }
 
-    fun action(event: OmiButton.Event, holdMutes: Boolean): Action = when (event) {
+    /** The jobs a single tap can be given. */
+    enum class SingleTap { NOTHING, END_CONVERSATION, TOGGLE_MUTE, ASSISTANT }
+
+    fun action(event: OmiButton.Event, holdMutes: Boolean, singleTap: SingleTap = SingleTap.NOTHING): Action = when (event) {
         OmiButton.Event.RELEASE -> if (holdMutes) Action.TOGGLE_MUTE else Action.NOTHING
         OmiButton.Event.DOUBLE_TAP -> Action.END_CONVERSATION
+        OmiButton.Event.SINGLE_TAP -> when (singleTap) {
+            SingleTap.NOTHING -> Action.NOTHING
+            SingleTap.END_CONVERSATION -> Action.END_CONVERSATION
+            SingleTap.TOGGLE_MUTE -> Action.TOGGLE_MUTE
+            SingleTap.ASSISTANT -> Action.ASSISTANT
+        }
         else -> Action.NOTHING
     }
+}
+
+/**
+ * The buzz that answers a gesture, so the user knows it was taken with the LED off (asked for
+ * on 2026-12-06): a different pattern per action. Values are the pendant's haptic pulses
+ * ([OmiSettings.pulse]); the phone plays the same pattern as milliseconds.
+ */
+object Feedback {
+    enum class Kind { SINGLE, CONVERSATION_ENDED, MUTED, RESUMED, PAUSED_BY_SCHEDULE }
+
+    /** Pulses of the pendant's motor (1 = 100 ms, 2 = 300 ms, 3 = 500 ms). */
+    fun pulses(kind: Kind): List<Int> = when (kind) {
+        Kind.SINGLE -> listOf(1)
+        Kind.CONVERSATION_ENDED -> listOf(1, 1)
+        Kind.MUTED -> listOf(3)
+        Kind.RESUMED -> listOf(1, 1, 1)
+        Kind.PAUSED_BY_SCHEDULE -> listOf(2)
+    }
+
+    fun millis(pulse: Int): Long = when (pulse) {
+        2 -> 300L
+        3 -> 500L
+        else -> 100L
+    }
+
+    /** The gap between two pulses, long enough to feel them apart. */
+    const val GAP_MS = 250L
 }
 
 /**

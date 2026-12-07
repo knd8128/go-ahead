@@ -3,6 +3,28 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-06 — 0.7.0: a user's thirteen asks
+
+**Done** — Abraham asked for them to be attended. A user's thirteen numbered asks (register
+2026-12-06), all app-side, built and released as 0.7.0 (code 9): four tabs, one day at a time, Hoy as
+a dashboard with small buttons and ⓘ, hour filters in Transcripciones, pause schedules, the coloured
+upload bar, the upload wait and the split as settings, the split by speech in bridge mode (Silero VAD
+per chunk, `speech.log`), charging next to the battery, the LED level, the buzz per action and the
+single tap. The slowness had a found cause (the whole history re-listed on the main thread every
+second). ADR 0005 (the app writes the LED and the buzz to the pendant); ADR 0004 follow-up.
+133 JVM tests (`ReleaseSevenTest` new). Emulator (Medium_Phone_API_36.1, es-MX): the four tabs, the
+day view with the calendar, the ⓘ dialog, the settings; a pause window over the current time filed no
+chunk in 100 s of phone mic, and without it two chunks were filed and the VAD wrote `speech.log`. Same
+signing key as 0.6.1.
+
+**Decided** — See the register. The phone's mic stays open inside a pause window (it files nothing).
+
+**Pending** — On a real pendant: whether these firmware builds expose the LED and haptic services,
+how the buzz feels, the charging flag, the battery after the per-day loading, the split on a pendant
+that streams all day. Stop the phone's mic inside a pause window instead of discarding.
+
+**Blocked** — Nothing.
+
 ## 2026-12-02 (night) — 0.6.1 seen uploading on a user's phone; four asks for Abraham
 
 **Done** — Standing ask, Abraham: «Y deja un monitor para Leo y José Luis y les respondes cuando

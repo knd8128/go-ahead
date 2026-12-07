@@ -20,17 +20,30 @@ class Planned(val day: String, val name: String, val mime: String, val fingerpri
 /**
  * What the copy puts in Drive (ADR 0001 follow-up): inside a «Go Ahead» folder, one folder per
  * day, and per transcribed conversation its audio (`.ogg`) and its text (`.txt`, `.srt`), named
- * as the manual export names them. A conversation is copied once it is settled: another one
- * follows it, or nothing has been added to it for [SETTLE_MS] and no audio waiting for
- * transcription could still join it. If one grows after all, its files are replaced in place.
+ * as the manual export names them. A conversation is copied once it is settled ([settled]): it
+ * ended and then waited the user's upload wait. If one grows after all, its files are replaced
+ * in place.
  */
 object DrivePlan {
-    const val SETTLE_MS = 15 * 60_000L
+    /** The upload wait when nobody passes the user's own ([ConversationOptions.uploadWaitMs]). */
+    const val SETTLE_MS = 5 * 60_000L
 
-    fun settled(c: Conversation, next: Conversation?, waiting: List<Untranscribed>, nowMs: Long): Boolean {
+    /**
+     * Whether [c] is finished and has waited [waitMs]: another conversation follows it, or
+     * nothing has been added to it for [splitMs] (so it ended) plus [waitMs], and no audio
+     * waiting for transcription could still join it.
+     */
+    fun settled(
+        c: Conversation,
+        next: Conversation?,
+        waiting: List<Untranscribed>,
+        nowMs: Long,
+        splitMs: Long = Conversations.SILENCE_SPLIT_MS,
+        waitMs: Long = SETTLE_MS,
+    ): Boolean {
         if (next != null) return true
-        if (nowMs - c.endMs < SETTLE_MS) return false
-        return waiting.none { it.startMs - c.endMs < Conversations.SILENCE_SPLIT_MS }
+        if (nowMs - c.endMs < maxOf(splitMs, waitMs)) return false
+        return waiting.none { it.startMs - c.endMs < splitMs }
     }
 
     /**
@@ -49,12 +62,14 @@ object DrivePlan {
         places: String? = null,
         placesName: String = PLACES_NAME,
         transcribe: Boolean = true,
+        splitMs: Long = Conversations.SILENCE_SPLIT_MS,
+        waitMs: Long = SETTLE_MS,
     ): List<Planned> {
         val out = mutableListOf<Planned>()
         if (transcribe) {
             val sorted = conversations.sortedBy { it.startMs }
             sorted.forEachIndexed { i, c ->
-                if (!settled(c, sorted.getOrNull(i + 1), waiting, nowMs)) return@forEachIndexed
+                if (!settled(c, sorted.getOrNull(i + 1), waiting, nowMs, splitMs, waitMs)) return@forEachIndexed
                 val groups = audio(day, Export.baseName(c, zone), c.startMs, c.endMs, chunks, out) ?: return@forEachIndexed
                 val base = Export.baseName(c, zone)
                 val txt = Export.txt(c, zone)
@@ -65,9 +80,10 @@ object DrivePlan {
         } else {
             val pieces = (conversations.map { it.startMs to it.endMs } + waiting.map { it.startMs to it.endMs })
                 .sortedBy { it.first }
+            // A piece is over once [splitMs] of silence followed it; then it waits [waitMs].
             pieces.forEachIndexed { i, (start, end) ->
                 val next = pieces.getOrNull(i + 1)
-                if (next == null && nowMs - end < SETTLE_MS) return@forEachIndexed
+                if (next == null && nowMs - end < splitMs + waitMs) return@forEachIndexed
                 audio(day, Export.baseName(start, zone), start, end, chunks, out)
             }
         }
@@ -124,12 +140,15 @@ class DriveLedger(private val file: File) {
     fun fingerprint(key: String): String? = files.optJSONObject(key)?.optString("fp")
     fun setFile(key: String, id: String, fingerprint: String) {
         files.put(key, JSONObject().put("id", id).put("fp", fingerprint))
+        cleared(key)
         save()
     }
 
     /** Forgets every file of [day] (its folder was deleted in Drive). */
     fun forgetDay(day: String, folderKey: String = day) {
         files.keys().asSequence().toList().filter { it.startsWith("$day/") }.forEach { files.remove(it) }
+        failures.keys().asSequence().toList().filter { it.startsWith("$day/") }.forEach { failures.remove(it) }
+        done.remove(day)
         setFolder(folderKey, null)
     }
 
@@ -137,6 +156,35 @@ class DriveLedger(private val file: File) {
     fun clear() {
         json.remove("folders")
         json.remove("files")
+        json.remove("failed")
+        json.remove("done")
+        save()
+    }
+
+    private val failures get() = json.optJSONObject("failed") ?: JSONObject().also { json.put("failed", it) }
+
+    /** A file whose last upload failed, so the day's list can show it in red (2026-12-06). */
+    fun failed(key: String, at: Long) {
+        failures.put(key, at)
+        save()
+    }
+
+    fun hasFailed(key: String): Boolean = failures.has(key)
+
+    private fun cleared(key: String) {
+        if (failures.has(key)) failures.remove(key)
+    }
+
+    private val done get() = json.optJSONObject("done") ?: JSONObject().also { json.put("done", it) }
+
+    /**
+     * A past day whose every file is in Drive as planned: the next runs skip it instead of
+     * listing its ~2 900 chunks every few minutes. Keyed by the top folder's name, since a
+     * renamed folder starts empty.
+     */
+    fun isDone(day: String, root: String): Boolean = done.optString(day) == root
+    fun setDone(day: String, root: String) {
+        done.put(day, root)
         save()
     }
 
@@ -165,7 +213,7 @@ class DriveSync(
     private val stop: () -> Boolean = { false },
 ) {
     fun run(planned: List<Planned>): Int {
-        val pending = { planned.filter { ledger.fingerprint(it.key) != it.fingerprint || ledger.fileId(it.key) == null } }
+        val pending = { planned.filter { !inDrive(it) } }
         if (pending().isEmpty()) return 0
         // Checking the top folder can clear the ledger (the user deleted it), so plan after it.
         val root = root()
@@ -183,6 +231,8 @@ class DriveSync(
         }
         return uploaded
     }
+
+    fun inDrive(p: Planned): Boolean = ledger.fingerprint(p.key) == p.fingerprint && ledger.fileId(p.key) != null
 
     /**
      * The top folder the user asked for. Its key carries the name, so renaming it (2026-12-02)
@@ -245,6 +295,10 @@ class DriveSync(
                 drive.create(p.name, folder, p.mime, f)
             }
             ledger.setFile(p.key, id, p.fingerprint)
+        } catch (e: Exception) {
+            // Said in the day's list as a red mark on this file, until an upload of it works.
+            if (!stop()) ledger.failed(p.key, System.currentTimeMillis())
+            throw e
         } finally {
             f.delete()
         }

@@ -18,8 +18,14 @@ data class Untranscribed(val startMs: Long, val endMs: Long) {
 }
 
 object Conversations {
-    /** This much silence between two segments ends a conversation. */
+    /**
+     * This much silence between two segments ends a conversation, unless the user chose another
+     * gap in Settings ([ConversationOptions.splitMs], 2026-12-06).
+     */
     const val SILENCE_SPLIT_MS = 3 * 60_000L
+
+    /** Kept around each stretch of speech found by the gate alone, so no word is clipped. */
+    const val SPEECH_PAD_MS = 1_000L
 
     /** Silence inside a conversation shown as its own line, «[no speech · 1 min 20 s]». */
     const val SHOWN_GAP_MS = 30_000L
@@ -29,13 +35,13 @@ object Conversations {
      * where nobody spoke for [SILENCE_SPLIT_MS]. A tap while the last words are still being said
      * ends the conversation after them.
      */
-    fun of(segments: List<Segment>, ends: List<Long>): List<Conversation> {
+    fun of(segments: List<Segment>, ends: List<Long>, splitMs: Long = SILENCE_SPLIT_MS): List<Conversation> {
         val sorted = segments.sortedBy { it.startMs }
         val out = mutableListOf<MutableList<Segment>>()
         for (s in sorted) {
             val prev = out.lastOrNull()?.last()
             val split = prev == null ||
-                s.startMs - prev.endMs >= SILENCE_SPLIT_MS ||
+                s.startMs - prev.endMs >= splitMs ||
                 ends.any { it >= prev.startMs && it < s.startMs }
             if (split) out += mutableListOf(s) else out.last() += s
         }
@@ -44,17 +50,36 @@ object Conversations {
 
     /**
      * The audio of a day after its transcription [cursorMs], split where a [ends] double tap or
-     * a [SILENCE_SPLIT_MS] hole between chunks falls. [chunks] are (start, duration) in epoch ms.
+     * a [splitMs] hole falls. [chunks] are (start, duration) in epoch ms.
+     *
+     * With [marks] (bridge mode, 2026-12-06) a hole is silence and not only missing audio: in a
+     * chunk the speech gate has heard, only its stretches of speech count, padded by
+     * [SPEECH_PAD_MS], and a chunk with no speech at all adds nothing. A chunk the gate has not
+     * heard yet counts whole, as it always did, so nothing is dropped while the gate catches up.
      */
-    fun untranscribed(chunks: List<Pair<Long, Long>>, cursorMs: Long, ends: List<Long>): List<Untranscribed> {
+    fun untranscribed(
+        chunks: List<Pair<Long, Long>>,
+        cursorMs: Long,
+        ends: List<Long>,
+        splitMs: Long = SILENCE_SPLIT_MS,
+        marks: SpeechMarks? = null,
+    ): List<Untranscribed> {
         val out = mutableListOf<Untranscribed>()
         for ((start, length) in chunks.sortedBy { it.first }) {
             val end = start + length
             if (end <= cursorMs) continue
-            val from = maxOf(start, cursorMs)
-            val prev = out.lastOrNull()
-            val split = prev == null || from - prev.endMs >= SILENCE_SPLIT_MS || ends.any { it >= prev.startMs && it < from }
-            if (split) out += Untranscribed(from, end) else out[out.lastIndex] = prev.copy(endMs = maxOf(prev.endMs, end))
+            val heard = if (marks != null && marks.knows(start)) {
+                marks.within(start, end).map { (a, b) -> maxOf(start, a - SPEECH_PAD_MS) to minOf(end, b + SPEECH_PAD_MS) }
+            } else {
+                listOf(start to end)
+            }
+            for ((a, b) in heard) {
+                if (b <= cursorMs) continue
+                val from = maxOf(a, cursorMs)
+                val prev = out.lastOrNull()
+                val split = prev == null || from - prev.endMs >= splitMs || ends.any { it >= prev.startMs && it < from }
+                if (split) out += Untranscribed(from, b) else out[out.lastIndex] = prev.copy(endMs = maxOf(prev.endMs, b))
+            }
         }
         return out
     }
@@ -67,4 +92,37 @@ object Conversations {
 
     fun fold(s: String): String =
         java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+}
+
+/**
+ * The two gaps the user sets in Settings (2026-12-06): how much silence ends a conversation, and
+ * how long a finished conversation waits before it is copied to Drive.
+ */
+object ConversationOptions {
+    private const val PREFS = "conversations"
+    val SPLIT_MINUTES = listOf(1, 2, 3, 5, 10)
+    const val DEFAULT_SPLIT_MINUTES = 3
+    val UPLOAD_MINUTES = listOf(1, 3, 5, 15)
+    const val DEFAULT_UPLOAD_MINUTES = 5
+
+    private fun prefs(context: android.content.Context) =
+        context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+
+    fun splitMinutes(context: android.content.Context): Int =
+        prefs(context).getInt("split", DEFAULT_SPLIT_MINUTES).takeIf { it in SPLIT_MINUTES } ?: DEFAULT_SPLIT_MINUTES
+
+    fun setSplitMinutes(context: android.content.Context, minutes: Int) {
+        if (minutes in SPLIT_MINUTES) prefs(context).edit().putInt("split", minutes).apply()
+    }
+
+    fun splitMs(context: android.content.Context): Long = splitMinutes(context) * 60_000L
+
+    fun uploadMinutes(context: android.content.Context): Int =
+        prefs(context).getInt("upload", DEFAULT_UPLOAD_MINUTES).takeIf { it in UPLOAD_MINUTES } ?: DEFAULT_UPLOAD_MINUTES
+
+    fun setUploadMinutes(context: android.content.Context, minutes: Int) {
+        if (minutes in UPLOAD_MINUTES) prefs(context).edit().putInt("upload", minutes).apply()
+    }
+
+    fun uploadWaitMs(context: android.content.Context): Long = uploadMinutes(context) * 60_000L
 }

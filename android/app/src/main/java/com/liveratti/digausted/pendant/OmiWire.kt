@@ -84,6 +84,40 @@ sealed class CodecVerdict {
 }
 
 /**
+ * The two settings this app may write to the pendant, and the one state it reads (ADR 0005,
+ * 2026-12-06), read from the vendor firmware source at the version the users' pendants run
+ * (`transport.c:174-206`, `haptic.c:35-82`). Neither is the firmware: both are values the stock
+ * firmware already exposes, the same the vendor's own app writes.
+ */
+object OmiSettings {
+    val SERVICE: UUID = UUID.fromString("19B10010-E8F2-537E-4F6C-D104768A1214")
+    /** LED brightness, READ | WRITE, one byte 0–100 (firmware default 50). */
+    val LED_DIM: UUID = UUID.fromString("19B10011-E8F2-537E-4F6C-D104768A1214")
+    /** Charging, READ | NOTIFY, one byte 1/0. */
+    val CHARGING: UUID = UUID.fromString("19B10013-E8F2-537E-4F6C-D104768A1214")
+    /** Present only on builds with the haptic motor (the users' units have it). */
+    val HAPTIC_SERVICE: UUID = UUID.fromString("CAB1AB95-2EA5-4F4D-BB56-874B72CFC984")
+    /** WRITE, one byte: 1 → 100 ms, 2 → 300 ms, 3 → 500 ms. */
+    val HAPTIC: UUID = UUID.fromString("CAB1AB96-2EA5-4F4D-BB56-874B72CFC984")
+
+    /** Every characteristic the app may write; `PendantLinkTest` holds the bridge to this list. */
+    val WRITABLE: Set<UUID> = setOf(LED_DIM, HAPTIC)
+
+    /** Exactly one byte, 0–100: the firmware refuses any other length. */
+    fun led(percent: Int): ByteArray = byteArrayOf(percent.coerceIn(0, 100).toByte())
+
+    /** One pulse: 1, 2 or 3 (100, 300, 500 ms); anything else is the shortest. */
+    fun pulse(level: Int): ByteArray = byteArrayOf(level.takeIf { it in 1..3 }?.toByte() ?: 1)
+
+    /** The charging byte: 1 charging, 0 not, anything else unknown. */
+    fun charging(value: ByteArray?): Boolean? = when (value?.firstOrNull()?.toInt()) {
+        1 -> true
+        0 -> false
+        else -> null
+    }
+}
+
+/**
  * The pendant's button (firmware `button.c`), mirrored from the author's earlier iOS client.
  *
  * ⚠️ The button is the user's finger, not a voice: nothing it does ever starts a turn or

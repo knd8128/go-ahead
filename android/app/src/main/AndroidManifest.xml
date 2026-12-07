@@ -42,6 +42,12 @@
          still allowed to sleep the app, and Android's own screen answers. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- 2026-12-06: the buzz on the phone that answers a gesture on the pendant, and the
+         single tap's «voice assistant», which Android lets a background app open only with
+         «Mostrar sobre otras apps» (asked for in Settings when that job is chosen). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
     <application

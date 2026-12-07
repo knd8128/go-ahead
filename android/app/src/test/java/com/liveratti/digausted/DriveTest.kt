@@ -9,6 +9,7 @@ import com.liveratti.digausted.drive.HttpDrive
 import com.liveratti.digausted.drive.Planned
 import com.liveratti.digausted.recording.AudioStore
 import com.liveratti.digausted.transcription.Conversation
+import com.liveratti.digausted.transcription.Conversations
 import com.liveratti.digausted.transcription.Segment
 import com.liveratti.digausted.transcription.Untranscribed
 import com.sun.net.httpserver.HttpServer
@@ -92,7 +93,7 @@ class DriveTest {
         )
         val bridge = DrivePlan.day(
             "2025-11-30", emptyList(), listOf(Untranscribed(t0, t0 + 60_000)), listOf(chunk), zone,
-            nowMs = t0 + 60_000 + DrivePlan.SETTLE_MS, places = csv, placesName = "ubicaciones.csv",
+            nowMs = t0 + 60_000 + Conversations.SILENCE_SPLIT_MS + DrivePlan.SETTLE_MS, places = csv, placesName = "ubicaciones.csv",
             transcribe = false,
         )
         assertEquals(listOf("2025-11-30_1805.ogg", "ubicaciones.csv"), bridge.map { it.name })
@@ -112,7 +113,7 @@ class DriveTest {
         assertEquals("the last piece is still open", listOf("2025-11-30_1805.ogg"), fresh.map { it.name })
         val quiet = DrivePlan.day(
             "2025-11-30", emptyList(), waiting, listOf(chunk, later), zone,
-            nowMs = t0 + 11 * 60_000 + DrivePlan.SETTLE_MS, transcribe = false,
+            nowMs = t0 + 11 * 60_000 + Conversations.SILENCE_SPLIT_MS + DrivePlan.SETTLE_MS, transcribe = false,
         )
         assertEquals(listOf("2025-11-30_1805.ogg", "2025-11-30_1815.ogg"), quiet.map { it.name })
         assertTrue("no text is planned at all", quiet.none { it.name.endsWith(".txt") || it.name.endsWith(".srt") })

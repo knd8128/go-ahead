@@ -97,3 +97,39 @@ object TimeWindows {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
 }
+
+/**
+ * The hours in which nothing is recorded (2026-12-06): the pendant stops streaming and the
+ * phone's microphone files nothing while one of these covers the clock, and both come back
+ * on their own when it ends. None until the user adds one.
+ */
+object PauseWindows {
+    private const val PREFS = "pause_windows"
+    private const val KEY = "windows"
+
+    fun windows(context: Context): List<TimeWindow> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return emptyList()
+        return TimeWindows.parse(raw)
+    }
+
+    fun save(context: Context, windows: List<TimeWindow>) {
+        val array = JSONArray().apply { windows.take(TimeWindow.MAX).forEach { put(it.json()) } }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
+    }
+
+    /** The window that covers [atMs], if any. */
+    fun active(windows: List<TimeWindow>, atMs: Long, zone: ZoneId = ZoneId.systemDefault()): TimeWindow? =
+        windows.firstOrNull { it.covers(atMs, zone) }
+
+    /** When the pause in force at [atMs] ends: the first minute none of [windows] covers. */
+    fun endOf(windows: List<TimeWindow>, atMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
+        if (active(windows, atMs, zone) == null) return null
+        var t = atMs - atMs % 60_000L
+        val limit = atMs + 48 * 3_600_000L
+        while (t < limit) {
+            t += 60_000L
+            if (active(windows, t, zone) == null) return t
+        }
+        return null
+    }
+}

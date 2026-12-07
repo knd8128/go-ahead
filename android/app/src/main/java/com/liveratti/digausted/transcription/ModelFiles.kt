@@ -25,6 +25,25 @@ class ModelFiles(private val context: Context) {
         false
     }
 
+    /**
+     * Only the speech gate (≈ 2 MB), for a phone that keeps the audio without transcribing it:
+     * the bridge's split by speech needs Silero and nothing of Parakeet (2026-12-06).
+     */
+    fun installGate(): Boolean {
+        val target = file(VAD)
+        if (target.length() > 0) return true
+        if (!bundled()) return false
+        dir.mkdirs()
+        val tmp = File(dir, ".$VAD.tmp")
+        return try {
+            context.assets.open("$ASSETS/$VAD").use { input -> FileOutputStream(tmp).use { input.copyTo(it); it.fd.sync() } }
+            tmp.renameTo(target)
+        } catch (_: Exception) {
+            tmp.delete()
+            false
+        }
+    }
+
     /** Copies the bundled model into place, reporting the fraction done. False if the APK has none. */
     fun install(progress: (Float) -> Unit): Boolean {
         if (ready()) return true

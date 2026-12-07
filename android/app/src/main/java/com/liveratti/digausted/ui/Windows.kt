@@ -35,11 +35,15 @@ import com.liveratti.digausted.transcription.TimeWindow
  * which is why the name is the user's to write and not ours.
  */
 @Composable
-fun WindowsCard(windows: List<TimeWindow>, onChange: (List<TimeWindow>) -> Unit) {
-    val context = LocalContext.current
+fun WindowsCard(
+    windows: List<TimeWindow>,
+    note: String = stringResource(R.string.windows_note),
+    newName: String = stringResource(R.string.window_custom_name),
+    onChange: (List<TimeWindow>) -> Unit,
+) {
     Card {
         if (windows.isEmpty()) {
-            Text(stringResource(R.string.windows_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
         }
         windows.forEachIndexed { i, window ->
             if (i > 0) HorizontalDivider(color = Palette.Track)
@@ -81,12 +85,12 @@ fun WindowsCard(windows: List<TimeWindow>, onChange: (List<TimeWindow>) -> Unit)
             }
         }
         if (windows.size < TimeWindow.MAX) {
-            TextButton(onClick = { onChange(windows + TimeWindow(context.getString(R.string.window_custom_name), 9 * 60, 18 * 60)) }, contentPadding = PaddingValues(0.dp)) {
+            TextButton(onClick = { onChange(windows + TimeWindow(newName, 9 * 60, 18 * 60)) }, contentPadding = PaddingValues(0.dp)) {
                 Text(stringResource(R.string.window_add), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
             }
         }
         if (windows.isNotEmpty()) {
-            Text(stringResource(R.string.windows_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
         }
     }
 }

@@ -25,6 +25,15 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.liveratti.digausted.transcription.ConversationOptions
+import com.liveratti.digausted.transcription.DayRecord
+import com.liveratti.digausted.transcription.Days
+import com.liveratti.digausted.transcription.PauseWindows
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,6 +85,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.FileProvider
 import androidx.compose.ui.unit.dp
+import com.liveratti.digausted.pendant.ButtonPolicy.SingleTap
 import com.liveratti.digausted.pendant.Mute
 import com.liveratti.digausted.pendant.Omi
 import com.liveratti.digausted.pendant.PendantBridge
@@ -152,9 +162,22 @@ class MainActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private val tStatus = mutableStateOf(TranscriptionHost.Status())
     private val pending = mutableStateOf(mapOf<String, Long>())
-    private val conversations = mutableStateOf(mapOf<String, List<Conversation>>())
     private val modelAvailable = mutableStateOf(true)
-    private val untranscribed = mutableStateOf(mapOf<String, List<Untranscribed>>())
+    /**
+     * The days read so far, one at a time (2026-12-06): today and the day on screen, and any
+     * day a search or the calendar opened. Never every day at once.
+     */
+    private val loaded = mutableStateOf(mapOf<String, DayRecord>())
+    /** The day the Transcripts tab shows. */
+    private val shownDay = mutableStateOf(today())
+    /** Every day's transcripts, read only when the user searches. */
+    private val searchIndex = mutableStateOf<Map<String, List<Conversation>>?>(null)
+    private val uploads = mutableStateOf(DriveCopy.Marks(null))
+    private val tab = mutableStateOf(Tab.TODAY)
+    private val editingFilters = mutableStateOf(false)
+    private val showingInfo = mutableStateOf(false)
+    /** Past days' recorded time, read once: a finished day does not grow. */
+    private val pastRecorded = HashMap<String, Long>()
     private val opened = mutableStateOf<Pair<String, Long>?>(null)
     private val selecting = mutableStateOf(false)
     private val anyTime = mutableStateOf(true)
@@ -164,16 +187,25 @@ class MainActivity : ComponentActivity() {
      */
     private val selected = mutableStateOf(setOf<LongRange>())
     private var lastAudioRead = 0L
+    private val pauseWindows = mutableStateOf(listOf<TimeWindow>())
+    private val ledLevel = mutableIntStateOf(-1)
+    private val vibratePendant = mutableStateOf(false)
+    private val vibratePhone = mutableStateOf(false)
+    private val singleTap = mutableStateOf(SingleTap.NOTHING)
+    private val canOverlay = mutableStateOf(true)
+    private val splitMinutes = mutableIntStateOf(ConversationOptions.DEFAULT_SPLIT_MINUTES)
+    private val uploadMinutes = mutableIntStateOf(ConversationOptions.DEFAULT_UPLOAD_MINUTES)
     private var lastPhase = TranscriptionHost.Phase.IDLE
     private var lastRead = 0L
     private val onTranscription: (TranscriptionHost.Status) -> Unit = { s ->
         main.post {
             tStatus.value = s
             val now = System.currentTimeMillis()
-            if (s.phase != lastPhase || now - lastRead > 5_000) {
+            if (s.phase != lastPhase || now - lastRead > 15_000) {
+                val changed = s.phase != lastPhase
                 lastPhase = s.phase
                 lastRead = now
-                readTranscripts()
+                readTranscripts(full = changed)
             }
         }
     }
@@ -182,8 +214,6 @@ class MainActivity : ComponentActivity() {
     private val windows = mutableStateOf(listOf<TimeWindow>())
     private val hoursFilter = mutableStateOf<TimeWindow?>(null)
     private val askingWindow = mutableStateOf(false)
-    /** One day only, picked in the calendar; null is every day. */
-    private val onlyDay = mutableStateOf<String?>(null)
     private val calendar = mutableStateOf(false)
     private val theme = mutableStateOf(ThemeChoice.SYSTEM)
 
@@ -195,7 +225,6 @@ class MainActivity : ComponentActivity() {
             // What the phone just recorded is a day, a pending amount and weight on disk: the
             // screen it was started from shows all three, so all three are read again.
             if (!s.recording) {
-                counts()
                 readTranscripts()
                 readDisk()
             }
@@ -290,9 +319,10 @@ class MainActivity : ComponentActivity() {
         host.onStatus = { s ->
             main.post {
                 status.value = s
-                counts()
+                // The status comes every second while the pendant streams; the day it adds to
+                // changes once per 30 s chunk, so it is read again at most that often.
                 val now = System.currentTimeMillis()
-                if (now - lastAudioRead > 10_000) readTranscripts()
+                if (now - lastAudioRead > 30_000) readTranscripts()
             }
         }
         transcription.listen(onTranscription)
@@ -307,7 +337,7 @@ class MainActivity : ComponentActivity() {
         transcribeHere.value = ChargingJob.transcribeHere(this)
         readPlaces()
         read()
-        readTranscripts()
+        readTranscripts(full = true)
         readDisk()
         PendantService.sync(this)
     }
@@ -320,28 +350,65 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    /** Transcripts and what is still pending, read off the main thread. */
-    private fun readTranscripts() {
+    /**
+     * Today, the day on screen and the list of days, read off the main thread. Past days are
+     * summed once and kept: only today grows. What used to be here read every day's chunks and
+     * transcripts every few seconds, which is what made the app slow and warm (2026-12-06).
+     */
+    private fun readTranscripts(extra: String? = null, full: Boolean = false) {
         lastAudioRead = System.currentTimeMillis()
+        val want = listOfNotNull(today(), shownDay.value, extra, opened.value?.first).distinct()
+        val transcribe = transcribeHere.value
+        val before = pending.value
         io.execute {
-            val ends = synchronized(host.store) { host.store.conversationEnds() }
-            val byDay = transcription.transcripts.days().associateWith { day ->
-                Conversations.of(transcription.transcripts.segments(day), ends)
+            val store = host.store
+            val allDays = (synchronized(store) { store.days() } + transcription.transcripts.days()).distinct().sortedDescending()
+            val records = want.associateWith { Days.read(this, it) }
+            val todayKey = today()
+            val list = allDays.map { day ->
+                val ms = records[day]?.recordedMs ?: synchronized(pastRecorded) {
+                    if (day == todayKey) null else pastRecorded[day]
+                } ?: synchronized(store) { store.recordedMs(day) }.also { ms ->
+                    if (day != todayKey) synchronized(pastRecorded) { pastRecorded[day] = ms }
+                }
+                day to ms
             }
-            val audioDays = synchronized(host.store) { host.store.days().associateWith { host.store.chunks(it) } }
-            val notYet = audioDays.mapValues { (day, chunks) ->
-                Conversations.untranscribed(chunks.map { it.startedAtMs to it.durationMs }, transcription.transcripts.cursor(day), ends)
-            }
-            val waiting = transcription.pending().toMap()
+            // What waits for transcription on every day is summed only when asked (on opening the
+            // app and when a run starts or ends); in between only the days read here change.
+            val waiting = when {
+                !transcribe -> mapOf(todayKey to (records[todayKey]?.waiting?.sumOf { it.durationMs } ?: 0L))
+                full -> transcription.pending().toMap()
+                else -> before + want.associateWith { transcription.pendingMs(it) }
+            }.filterValues { it > 0 }
             val model = transcription.models.ready() || transcription.models.bundled()
+            val marks = DriveCopy.marks(this)
+            val dropped = synchronized(store) { store.dropped }
+            val low = store.lowOnSpace()
             main.post {
-                conversations.value = byDay
-                untranscribed.value = notYet
+                // Days read earlier stay (a search or the calendar may point at them); a purge clears them.
+                loaded.value = loaded.value + records
+                days.value = list
                 pending.value = waiting
                 modelAvailable.value = model
+                uploads.value = marks
+                this.dropped.value = dropped
+                lowSpace.value = low
             }
         }
     }
+
+    /** Every day's transcribed conversations, for Search only, read once per visit to the tab. */
+    private fun readSearchIndex() {
+        io.execute {
+            val split = ConversationOptions.splitMs(this)
+            val ends = synchronized(host.store) { host.store.conversationEnds() }
+            val t = transcription.transcripts
+            val index = t.days().associateWith { Conversations.of(t.segments(it), ends, split) }
+            main.post { searchIndex.value = index }
+        }
+    }
+
+    private fun today(): String = LocalDate.now().toString()
 
     private fun transcribeNow() {
         TranscribeService.start(this)
@@ -354,10 +421,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A day's rows, newest first, whatever the hours filter says. */
-    private fun rows(day: String): List<Item> =
-        (conversations.value[day].orEmpty().map { Item(day, it.startMs, it.endMs, it) } +
-            untranscribed.value[day].orEmpty().map { Item(day, it.startMs, it.endMs, null) })
+    private fun rows(day: String): List<Item> {
+        val r = loaded.value[day] ?: return emptyList()
+        return (r.conversations.map { Item(day, it.startMs, it.endMs, it) } +
+            r.waiting.map { Item(day, it.startMs, it.endMs, null) })
             .sortedByDescending { it.startMs }
+    }
 
     /** A day's rows the hours filter lets through ([TimeWindow]); all of them when there is none. */
     private fun items(day: String): List<Item> {
@@ -366,20 +435,41 @@ class MainActivity : ComponentActivity() {
         return rows(day).filter { hours.overlaps(it.startMs, it.endMs, zone) }
     }
 
-    /** The days listed on Today: the last two weeks, or the one picked in the calendar. */
-    private fun shownDays(): List<Pair<String, Long>> {
-        val only = onlyDay.value
-        if (only != null) return days.value.filter { it.first == only }
-        return days.value.take(14)
-    }
-
-    // A conversation opens from Today, from Search and from the calendar, so it is found
+    // A conversation opens from Transcripts, from Search and from the calendar, so it is found
     // among every row of its day and not only among the ones a filter is letting through.
     private fun item(key: Pair<String, Long>?): Item? =
         key?.let { (day, start) -> rows(day).firstOrNull { it.startMs == start } }
 
+    private fun open(day: String, startMs: Long) {
+        opened.value = day to startMs
+        if (day !in loaded.value) readTranscripts(day)
+    }
+
+    private fun showDay(day: String) {
+        shownDay.value = day
+        if (day !in loaded.value) readTranscripts(day)
+    }
+
     private fun selectedItems(): List<Item> =
-        days.value.flatMap { (day, _) -> rows(day) }.filter { isPicked(it) }.sortedBy { it.startMs }
+        loaded.value.keys.flatMap { rows(it) }.filter { isPicked(it) }.sortedBy { it.startMs }
+
+    /** Where a row's audio is with respect to Drive (2026-12-06), as its coloured bar. */
+    private enum class Upload { NONE, PENDING, DONE, FAILED }
+
+    private fun upload(item: Item): Upload {
+        val d = drive.value
+        if (!d.on) return Upload.NONE
+        val zone = ZoneId.systemDefault()
+        val name = (item.conversation?.let { Export.baseName(it, zone) } ?: Export.baseName(item.startMs, zone)) + ".ogg"
+        val marks = uploads.value
+        if (marks.uploaded(item.day, name)) return Upload.DONE
+        if (marks.failed(item.day, name)) return Upload.FAILED
+        // Still being recorded: no mark until it has closed.
+        val now = System.currentTimeMillis()
+        if (now - item.endMs < splitMinutes.intValue * 60_000L) return Upload.NONE
+        val due = now - item.endMs > (splitMinutes.intValue + uploadMinutes.intValue) * 60_000L + 5 * 60_000L
+        return if (due && (d.failed || d.needsSignIn)) Upload.FAILED else Upload.PENDING
+    }
 
     private fun isPicked(item: Item): Boolean =
         selected.value.any { it.first < item.endMs && it.last > item.startMs }
@@ -614,7 +704,9 @@ class MainActivity : ComponentActivity() {
         ChargingJob.setTranscribeHere(this, on)
         transcribeHere.value = on
         if (!on) transcription.cancel()
-        readTranscripts()
+        // The days read so far were split by the other source (segments or the speech gate).
+        loaded.value = emptyMap()
+        readTranscripts(full = true)
     }
 
     private fun ignoringBattery(): Boolean =
@@ -679,9 +771,11 @@ class MainActivity : ComponentActivity() {
             main.post {
                 purgeMessage.value = if (gone.days.size == 1) getString(R.string.storage_deleted_one, Purge.size(gone.bytes))
                 else getString(R.string.storage_deleted, gone.days.size, Purge.size(gone.bytes))
-                if (onlyDay.value in gone.days) onlyDay.value = null
-                counts()
-                readTranscripts()
+                loaded.value = loaded.value - gone.days.toSet()
+                synchronized(pastRecorded) { gone.days.forEach { pastRecorded.remove(it) } }
+                if (shownDay.value in gone.days) shownDay.value = today()
+                searchIndex.value = null
+                readTranscripts(full = true)
                 readDisk()
             }
         }
@@ -691,17 +785,20 @@ class MainActivity : ComponentActivity() {
         enabled.value = host.settings.enabled
         holdMutes.value = host.settings.holdMutes
         cap.value = host.settings.muteCapMinutes
+        ledLevel.intValue = host.settings.ledLevel
+        vibratePendant.value = host.settings.vibratePendant
+        vibratePhone.value = host.settings.vibratePhone
+        singleTap.value = host.settings.singleTap
+        canOverlay.value = android.provider.Settings.canDrawOverlays(this)
+        pauseWindows.value = PauseWindows.windows(this)
+        splitMinutes.intValue = ConversationOptions.splitMinutes(this)
+        uploadMinutes.intValue = ConversationOptions.uploadMinutes(this)
         status.value = host.status
         counts()
     }
 
+    /** The pendant's name and pin; the days and their amounts are [readTranscripts]'s, off the main thread. */
     private fun counts() {
-        val store = host.store
-        synchronized(store) {
-            days.value = store.days().map { it to store.recordedMs(it) }
-            dropped.value = store.dropped
-        }
-        lowSpace.value = store.lowOnSpace()
         pendantName.value = host.settings.deviceName ?: DEFAULT_PENDANT_NAME
         pinned.value = host.settings.address?.let { address ->
             host.settings.deviceName?.let { "$it · $address" } ?: address
@@ -735,13 +832,16 @@ class MainActivity : ComponentActivity() {
 
     private enum class Tab(val label: Int, val icon: Int) {
         TODAY(R.string.tab_today, R.drawable.ic_home),
+        TRANSCRIPTS(R.string.tab_transcripts, R.drawable.ic_transcripts),
         SEARCH(R.string.tab_search, R.drawable.ic_search),
         SETTINGS(R.string.tab_settings, R.drawable.ic_settings),
     }
 
+    /** A day the calendar asked to select whole, once it has been read. */
+    private val selectWhenRead = mutableStateOf<String?>(null)
+
     @Composable
     private fun App() {
-        var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
         val open = item(opened.value)
         if (open != null) {
             BackHandler { opened.value = null }
@@ -755,32 +855,47 @@ class MainActivity : ComponentActivity() {
                 duration = { ms -> duration(ms) },
                 onBack = { calendar.value = false },
                 onOpen = { day ->
-                    onlyDay.value = day
+                    showDay(day)
+                    tab.value = Tab.TRANSCRIPTS
                     calendar.value = false
                 },
                 onSelect = { day ->
-                    val list = items(day)
-                    if (list.isNotEmpty()) {
-                        selecting.value = true
-                        list.filter { !isPicked(it) }.forEach { toggle(it) }
-                    }
-                    onlyDay.value = day
+                    showDay(day)
+                    selecting.value = true
+                    selectWhenRead.value = day
+                    tab.value = Tab.TRANSCRIPTS
                     calendar.value = false
                 },
             )
             return
         }
+        if (editingFilters.value) {
+            BackHandler { editingFilters.value = false }
+            FiltersScreen()
+            return
+        }
+        // The calendar's «select this day» lands once the day is read.
+        val pick = selectWhenRead.value
+        if (pick != null && pick in loaded.value) {
+            LaunchedEffect(pick) {
+                items(pick).filter { !isPicked(it) }.forEach { toggle(it) }
+                selectWhenRead.value = null
+            }
+        }
         if (selecting.value) BackHandler { stopSelecting() }
         Scaffold(
             containerColor = Palette.Paper,
             bottomBar = {
-                if (selecting.value && tab == Tab.TODAY) SelectionBar() else NavigationBar(containerColor = Palette.NavBar) {
+                if (selecting.value && tab.value == Tab.TRANSCRIPTS) SelectionBar() else NavigationBar(containerColor = Palette.NavBar) {
                     for (t in Tab.entries) {
                         NavigationBarItem(
-                            selected = tab == t,
-                            onClick = { tab = t },
+                            selected = tab.value == t,
+                            onClick = {
+                                tab.value = t
+                                if (t == Tab.SEARCH) readSearchIndex()
+                            },
                             icon = { Icon(painterResource(t.icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
-                            label = { Text(stringResource(t.label), style = MaterialTheme.typography.labelMedium) },
+                            label = { Text(stringResource(t.label), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Palette.AccentDark,
                                 selectedTextColor = Palette.Ink,
@@ -793,8 +908,9 @@ class MainActivity : ComponentActivity() {
                 }
             },
         ) { padding ->
-            when (tab) {
+            when (tab.value) {
                 Tab.TODAY -> Page(padding) { Today() }
+                Tab.TRANSCRIPTS -> Page(padding) { Transcripts() }
                 Tab.SEARCH -> Page(padding) { Search() }
                 Tab.SETTINGS -> Page(padding) { Settings() }
             }
@@ -815,6 +931,7 @@ class MainActivity : ComponentActivity() {
                 },
             )
         }
+        if (showingInfo.value) InfoDialog()
     }
 
     @Composable
@@ -830,83 +947,295 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    // -- Today ---------------------------------------------------------------------------
+    // -- Today: the controls and the day in numbers (2026-12-06) ---------------------------
 
     @Composable
     private fun Today() {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineLarge)
-                Text(longDate(System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
-            }
-            IconButton(onClick = { calendar.value = true }) {
-                Icon(
-                    painterResource(R.drawable.ic_calendar),
-                    contentDescription = stringResource(R.string.calendar),
-                    tint = Palette.AccentLine,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineLarge)
+            Text(longDate(System.currentTimeMillis()), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
         }
         StatusCard(status.value)
-        MicCard()
+        Controls()
         message.value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Error) }
+        micMessage.value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Error) }
+        if (mic.value.failed) Text(stringResource(R.string.mic_failed), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
         status.value.codecRefusal?.let {
             Text(stringResource(it.message, it.codec, Omi.OPUS_20MS), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
         }
         if (lowSpace.value) Text(stringResource(R.string.low_space), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
+        TranscriptionLine()
+        Summary()
+    }
 
-        TranscriptionCard()
+    /**
+     * The three things the user does from Today, as one row of small buttons (asked for on
+     * 2026-12-06): the pendant, the phone's microphone and «Transcribe now». What each one
+     * means lives behind the ⓘ, not on the screen.
+     */
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    @Composable
+    private fun Controls() {
+        val s = status.value
+        val on = enabled.value
+        val m = mic.value
+        val t = tStatus.value
+        val waiting = pending.value.values.sum()
+        val canTranscribe = transcribeHere.value && modelAvailable.value && waiting > 0 && t.phase == TranscriptionHost.Phase.IDLE
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when {
+                !on -> SmallButton(stringResource(R.string.action_turn_on_pendant), filled = true) { flip(true) }
+                s.mutedUntil != null -> SmallButton(stringResource(R.string.resume_recording), filled = true) { host.unmute() }
+                else -> SmallButton(stringResource(R.string.action_pause_pendant)) { flip(false) }
+            }
+            if (m.recording) SmallButton(stringResource(R.string.action_phone_mic_stop), filled = true) { flipMic(false) }
+            else SmallButton(stringResource(R.string.action_phone_mic)) { flipMic(true) }
+            if (canTranscribe) SmallButton(stringResource(R.string.transcribe_now)) { transcribeNow() }
+            IconButton(onClick = { showingInfo.value = true }, modifier = Modifier.size(36.dp)) {
+                Icon(painterResource(R.drawable.ic_info), contentDescription = stringResource(R.string.more_info), tint = Palette.AccentLine, modifier = Modifier.size(20.dp))
+            }
+        }
+        if (m.recording) {
+            // Inside a pause schedule the mic keeps listening but files nothing (MicService).
+            val until = PauseWindows.endOf(pauseWindows.value, System.currentTimeMillis(), ZoneId.systemDefault())
+            val line = if (until != null) stringResource(R.string.status_scheduled, clock(until))
+            else stringResource(R.string.mic_recording_for, elapsed(m.heardMs))
+            Text(line, style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+        }
+    }
 
+    @Composable
+    private fun SmallButton(label: String, filled: Boolean = false, onClick: () -> Unit) {
+        val padding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+        if (filled) {
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
+                contentPadding = padding,
+                modifier = Modifier.height(36.dp),
+            ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        } else {
+            OutlinedButton(
+                onClick = onClick,
+                border = BorderStroke(1.dp, Palette.AccentLine),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.AccentDark),
+                contentPadding = padding,
+                modifier = Modifier.height(36.dp),
+            ) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        }
+    }
+
+    /** What the buttons do, in the words the old cards carried on screen. */
+    @Composable
+    private fun InfoDialog() {
+        AlertDialog(
+            onDismissRequest = { showingInfo.value = false },
+            containerColor = Palette.Card,
+            title = { Text(stringResource(R.string.info_title), style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    InfoItem(R.string.action_pause_pendant, R.string.info_pendant)
+                    InfoItem(R.string.action_phone_mic, R.string.mic_note)
+                    InfoItem(
+                        if (transcribeHere.value) R.string.transcribe_now else R.string.info_transcription_off,
+                        when {
+                            !transcribeHere.value -> R.string.transcribe_here_off_note
+                            anyTime.value -> R.string.transcribe_note_any_time
+                            else -> R.string.transcribe_note
+                        },
+                    )
+                    Text(stringResource(R.string.service_note), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showingInfo.value = false }) { Text(stringResource(R.string.ok), color = Palette.AccentDark) } },
+        )
+    }
+
+    /** One button's name over what it does. */
+    @Composable
+    private fun InfoItem(label: Int, body: Int) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+
+    /** A transcription run in one line and its bar; nothing when there is nothing to say. */
+    @Composable
+    private fun TranscriptionLine() {
+        if (!transcribeHere.value) return
+        val t = tStatus.value
+        val running = t.phase != TranscriptionHost.Phase.IDLE
+        when {
+            t.phase == TranscriptionHost.Phase.PREPARING_MODEL -> Card {
+                Text(stringResource(R.string.preparing_model), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
+                Progress(if (t.totalMs > 0) t.doneMs.toFloat() / t.totalMs else null)
+            }
+            running -> Card {
+                Text(
+                    if (t.totalMs > 0) stringResource(R.string.transcribing_title) + " · " + stringResource(R.string.transcribing_progress, duration(t.doneMs), duration(t.totalMs))
+                    else stringResource(R.string.transcribing_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.Ink,
+                )
+                Progress(if (t.totalMs > 0) t.doneMs.toFloat() / t.totalMs else null)
+            }
+            !modelAvailable.value -> Text(stringResource(R.string.model_missing), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            t.failed -> Text(stringResource(R.string.transcription_failed), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
+        }
+    }
+
+    /**
+     * Today in numbers (asked for on 2026-12-06): how much was recorded, how many
+     * conversations, and how many are in Drive, waiting or failed — the same marks the list
+     * shows, counted.
+     */
+    @Composable
+    private fun Summary() {
+        val day = today()
+        val list = rows(day)
+        val recorded = loaded.value[day]?.recordedMs ?: days.value.firstOrNull { it.first == day }?.second ?: 0L
+        Card {
+            Text(stringResource(R.string.summary_title), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+            if (recorded == 0L && list.isEmpty()) {
+                Text(stringResource(R.string.no_audio_yet), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
+            } else {
+                val count = if (list.size == 1) stringResource(R.string.summary_conversation_one) else stringResource(R.string.summary_conversations, list.size)
+                Text(stringResource(R.string.summary_recorded, duration(recorded)) + " · " + count, style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+                val waiting = pending.value[day] ?: 0L
+                if (transcribeHere.value && waiting > 0) {
+                    Text(stringResource(R.string.summary_waiting, duration(waiting)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                }
+                if (drive.value.on) {
+                    val marks = list.map { upload(it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Tally(Palette.Ok, marks.count { it == Upload.DONE }, stringResource(R.string.summary_uploaded))
+                        Tally(Palette.Pending, marks.count { it == Upload.PENDING }, stringResource(R.string.summary_pending))
+                        Tally(Palette.Error, marks.count { it == Upload.FAILED }, stringResource(R.string.summary_failed))
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        showDay(day)
+                        tab.value = Tab.TRANSCRIPTS
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text(stringResource(R.string.summary_see_all), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark) }
+            }
+        }
+    }
+
+    @Composable
+    private fun Tally(color: Color, count: Int, label: String) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.Box(Modifier.width(4.dp).height(16.dp).background(color, RoundedCornerShape(2.dp)))
+            Text("$count", style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+        }
+    }
+
+    // -- Transcripts: one day at a time (2026-12-06) -----------------------------------------
+
+    @Composable
+    private fun Transcripts() {
+        val day = shownDay.value
+        val all = days.value.map { it.first }
+        // Days with something recorded, newest first; the arrows walk them.
+        val older = all.firstOrNull { it < day }
+        val newer = all.lastOrNull { it > day } ?: today().takeIf { it > day }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.tab_transcripts), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+            IconButton(onClick = { calendar.value = true }) {
+                Icon(painterResource(R.drawable.ic_calendar), contentDescription = stringResource(R.string.calendar), tint = Palette.AccentLine, modifier = Modifier.size(24.dp))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { older?.let { showDay(it) } }, enabled = older != null) {
+                Icon(painterResource(R.drawable.ic_previous), contentDescription = stringResource(R.string.day_previous), tint = if (older != null) Palette.AccentLine else Palette.Track, modifier = Modifier.size(24.dp))
+            }
+            val list = items(day)
+            val recorded = if (hoursFilter.value == null) loaded.value[day]?.recordedMs ?: 0L else list.sumOf { it.durationMs }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(dayLabel(day), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
+                if (recorded > 0) Text(stringResource(R.string.day_recorded, duration(recorded)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+            IconButton(onClick = { newer?.let { showDay(it) } }, enabled = newer != null) {
+                Icon(painterResource(R.drawable.ic_forward), contentDescription = stringResource(R.string.day_next), tint = if (newer != null) Palette.AccentLine else Palette.Track, modifier = Modifier.size(24.dp))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { HoursRow() }
+            IconButton(onClick = { editingFilters.value = true }) {
+                Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.filters_edit), tint = Palette.AccentLine, modifier = Modifier.size(20.dp))
+            }
+        }
+        val list = items(day)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(stringResource(R.string.conversations))
             Spacer(Modifier.weight(1f))
-            if (days.value.isNotEmpty()) {
+            if (selecting.value && list.isNotEmpty()) {
+                val all2 = list.all { isPicked(it) }
+                TextButton(onClick = { list.filter { isPicked(it) == all2 }.forEach { toggle(it) } }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text(stringResource(if (all2) R.string.unselect_day else R.string.select_day), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                }
+            }
+            if (rows(day).isNotEmpty()) {
                 TextButton(onClick = { if (selecting.value) stopSelecting() else selecting.value = true }) {
                     Text(stringResource(if (selecting.value) R.string.cancel else R.string.select), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
                 }
             }
         }
-        HoursRow()
-        onlyDay.value?.let { day ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.only_day, dayLabel(day)), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onlyDay.value = null }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text(stringResource(R.string.every_day), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
-                }
-            }
-        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (days.value.isEmpty()) {
-                Card { Text(stringResource(R.string.no_audio_yet), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta) }
-            }
-            for ((day, ms) in shownDays()) {
-                val list = items(day)
-                // With an hours filter on, the day's amount is what the filter is showing.
-                val shown = if (hoursFilter.value == null) ms else list.sumOf { it.durationMs }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${dayLabel(day)} · ${duration(shown)}", style = MaterialTheme.typography.bodySmall, color = Palette.Meta, modifier = Modifier.weight(1f))
-                    if (selecting.value && list.isNotEmpty()) {
-                        val all = list.all { isPicked(it) }
-                        TextButton(onClick = { list.filter { isPicked(it) == all }.forEach { toggle(it) } }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(if (all) R.string.unselect_day else R.string.select_day), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
-                        }
-                    }
-                }
-                for (i in list) ItemRow(i)
-                if (list.isEmpty()) {
-                    Card {
-                        Text(
-                            stringResource(if (hoursFilter.value != null) R.string.window_nothing else R.string.no_speech_day),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Palette.Meta,
-                        )
-                    }
+            for (i in list) ItemRow(i)
+            if (list.isEmpty() && day in loaded.value) {
+                Card {
+                    Text(
+                        stringResource(
+                            when {
+                                hoursFilter.value != null && rows(day).isNotEmpty() -> R.string.window_nothing
+                                (loaded.value[day]?.recordedMs ?: 0L) > 0 -> R.string.no_speech_day
+                                else -> R.string.day_empty
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Palette.Meta,
+                    )
                 }
             }
         }
         if (dropped.value > 0) {
             Text(stringResource(R.string.dropped_fragments, dropped.value), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
+        }
+    }
+
+    /** The filter schedules, edited where they are used (moved out of Settings on 2026-12-06). */
+    @Composable
+    private fun FiltersScreen() {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Palette.Paper)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { editingFilters.value = false }) {
+                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = Palette.Ink, modifier = Modifier.size(24.dp))
+                }
+                Text(stringResource(R.string.filters_title), style = MaterialTheme.typography.titleLarge, color = Palette.Ink)
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                WindowsCard(windows.value) { changed ->
+                    windows.value = changed
+                    TimeWindows.save(this@MainActivity, changed)
+                    // The chip that was filtering may have just been edited or removed.
+                    if (hoursFilter.value != null && changed.none { it == hoursFilter.value }) hoursFilter.value = null
+                }
+            }
         }
     }
 
@@ -938,70 +1267,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** This phone's microphone: the second way in, for when the pendant is not being worn. */
-    @Composable
-    private fun MicCard() {
-        val m = mic.value
-        Card {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(if (m.recording) R.string.mic_recording else R.string.mic_record),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Palette.Ink,
-                    )
-                    if (m.recording) {
-                        Text(elapsed(m.heardMs), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                if (m.recording) {
-                    Button(
-                        onClick = { flipMic(false) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
-                        modifier = Modifier.height(40.dp),
-                    ) { Text(stringResource(R.string.mic_stop), style = MaterialTheme.typography.labelLarge) }
-                } else {
-                    OutlinedButton(
-                        onClick = { flipMic(true) },
-                        border = BorderStroke(1.dp, Palette.AccentLine),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.AccentDark),
-                        modifier = Modifier.height(40.dp),
-                    ) { Text(stringResource(R.string.action_turn_on), style = MaterialTheme.typography.labelLarge) }
-                }
-            }
-            if (!m.recording) {
-                Text(stringResource(R.string.mic_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
-            }
-            micMessage.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
-            if (m.failed) Text(stringResource(R.string.mic_failed), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
-        }
-    }
-
-    /** Green while it listens, white otherwise; one action that always fits the state. */
+    /** Green while it listens, white otherwise. Its one action is in the row below it. */
     @Composable
     private fun StatusCard(s: PendantBridge.Status) {
         val on = enabled.value
-        val listening = on && s.mutedUntil == null && s.link == PendantBridge.Link.CONNECTED && s.ready
+        val listening = on && s.mutedUntil == null && s.scheduledUntil == null && s.link == PendantBridge.Link.CONNECTED && s.ready
+        val battery = s.battery?.let { level ->
+            s.charging?.let { c ->
+                stringResource(R.string.card_connected_battery_charge, pendantName.value, level, stringResource(if (c) R.string.charging else R.string.not_charging))
+            } ?: stringResource(R.string.card_connected_battery, pendantName.value, level)
+        }
         val title: String
         val detail: String?
         when {
             !on -> { title = stringResource(R.string.card_off); detail = null }
             s.mutedUntil != null -> {
                 title = stringResource(R.string.status_muted)
-                detail = stringResource(R.string.muted_until, SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(s.mutedUntil)))
+                detail = stringResource(R.string.muted_until, clock(s.mutedUntil))
+            }
+            s.scheduledUntil != null -> {
+                title = stringResource(R.string.card_paused_schedule)
+                detail = stringResource(R.string.status_scheduled, clock(s.scheduledUntil))
             }
             listening -> {
                 title = stringResource(R.string.card_listening)
-                detail = s.battery?.let { stringResource(R.string.card_connected_battery, pendantName.value, it) }
-                    ?: stringResource(R.string.card_connected, pendantName.value)
+                detail = battery ?: stringResource(R.string.card_connected, pendantName.value)
             }
             else -> {
                 title = stringResource(PendantService.statusText(s))
                 detail = when {
                     s.link == PendantBridge.Link.CONNECTED && s.discoveryGaveUp -> stringResource(R.string.pendant_gave_up, stringResource(R.string.use_pendant))
                     s.link == PendantBridge.Link.CONNECTED && s.discoveryAttempts > 1 -> stringResource(R.string.pendant_still_trying, s.discoveryAttempts)
-                    else -> s.battery?.let { stringResource(R.string.card_connected_battery, pendantName.value, it) }
+                    else -> battery
                 }
             }
         }
@@ -1020,73 +1317,6 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
                 detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = meta) }
-            }
-            when {
-                !on -> Button(
-                    onClick = { flip(true) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
-                    modifier = Modifier.height(40.dp),
-                ) { Text(stringResource(R.string.action_turn_on), style = MaterialTheme.typography.labelLarge) }
-                s.mutedUntil != null -> Button(
-                    onClick = { host.unmute() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
-                    modifier = Modifier.height(40.dp),
-                ) { Text(stringResource(R.string.resume_recording), style = MaterialTheme.typography.labelLarge) }
-                else -> OutlinedButton(
-                    onClick = { flip(false) },
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (listening) Color.White else Palette.AccentLine),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = if (listening) Color.White else Palette.AccentDark),
-                    modifier = Modifier.height(40.dp),
-                ) { Text(stringResource(R.string.action_pause), style = MaterialTheme.typography.labelLarge) }
-            }
-        }
-    }
-
-    /** What is pending, what is running, and the one action: «Transcribe now». */
-    @Composable
-    private fun TranscriptionCard() {
-        val t = tStatus.value
-        val waiting = pending.value.values.sum()
-        val running = t.phase != TranscriptionHost.Phase.IDLE
-        if (!transcribeHere.value) {
-            // Transcription is off: the audio is kept and copied, and the amount still says so.
-            if (waiting > 0) {
-                Card {
-                    Text(stringResource(R.string.waiting_audio_only, duration(waiting)), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
-                    Text(stringResource(R.string.transcribe_here_off_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
-                }
-            }
-            return
-        }
-        if (!running && waiting == 0L && !t.failed) return
-        Card {
-            when {
-                t.phase == TranscriptionHost.Phase.PREPARING_MODEL -> {
-                    Text(stringResource(R.string.preparing_model), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
-                    Progress(if (t.totalMs > 0) t.doneMs.toFloat() / t.totalMs else null)
-                }
-                running -> {
-                    Text(stringResource(R.string.transcribing_title), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
-                    if (t.totalMs > 0) {
-                        Text(stringResource(R.string.transcribing_progress, duration(t.doneMs), duration(t.totalMs)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
-                    }
-                    Progress(if (t.totalMs > 0) t.doneMs.toFloat() / t.totalMs else null)
-                }
-                !modelAvailable.value -> Text(stringResource(R.string.model_missing), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
-                else -> {
-                    if (t.failed) Text(stringResource(R.string.transcription_failed), style = MaterialTheme.typography.bodyMedium, color = Palette.Error)
-                    if (waiting > 0) Text(stringResource(R.string.waiting_amount, duration(waiting)), style = MaterialTheme.typography.titleMedium, color = Palette.Ink)
-                }
-            }
-            if (modelAvailable.value) {
-                Text(stringResource(if (anyTime.value) R.string.transcribe_note_any_time else R.string.transcribe_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
-            }
-            if (!running && waiting > 0 && modelAvailable.value) {
-                Button(
-                    onClick = { transcribeNow() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
-                    modifier = Modifier.height(44.dp),
-                ) { Text(stringResource(R.string.transcribe_now), style = MaterialTheme.typography.labelLarge) }
             }
         }
     }
@@ -1114,34 +1344,57 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ItemRow(item: Item, highlight: String? = null, selectable: Boolean = true) {
         val picked = selectable && isPicked(item)
-        Column(
+        val shape = RoundedCornerShape(14.dp)
+        // The bar at its start says where its audio is (2026-12-06): green in Drive, yellow
+        // finished and not there yet, red failed; none while it is still being recorded.
+        val mark = upload(item)
+        val bar = when (mark) {
+            Upload.DONE -> Palette.Ok
+            Upload.PENDING -> Palette.Pending
+            Upload.FAILED -> Palette.Error
+            Upload.NONE -> null
+        }
+        val said = when (mark) {
+            Upload.DONE -> stringResource(R.string.upload_done)
+            Upload.PENDING -> stringResource(R.string.upload_pending)
+            Upload.FAILED -> stringResource(R.string.upload_failed)
+            Upload.NONE -> null
+        }
+        Row(
             Modifier
                 .fillMaxWidth()
-                .background(if (picked) Palette.AccentSoft else Palette.Card, RoundedCornerShape(14.dp))
-                .then(if (picked) Modifier.border(BorderStroke(1.5.dp, Palette.AccentLine), RoundedCornerShape(14.dp)) else Modifier)
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                .clip(shape)
+                .background(if (picked) Palette.AccentSoft else Palette.Card)
+                .then(if (picked) Modifier.border(BorderStroke(1.5.dp, Palette.AccentLine), shape) else Modifier)
                 .combinedClickable(
-                    onClick = { if (selectable && selecting.value) toggle(item) else opened.value = item.key },
+                    onClick = { if (selectable && selecting.value) toggle(item) else open(item.day, item.startMs) },
                     onLongClick = if (selectable) ({ selecting.value = true; toggle(item) }) else null,
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .then(if (said != null) Modifier.semantics { stateDescription = said } else Modifier),
         ) {
-            Text(
-                stringResource(R.string.time_range, clock(item.startMs), clock(item.endMs), duration(item.durationMs)),
-                style = MaterialTheme.typography.bodySmall,
-                color = Palette.Meta,
-            )
-            val c = item.conversation
-            if (c != null) {
+            Box(Modifier.width(5.dp).fillMaxHeight().background(bar ?: Color.Transparent))
+            Column(
+                Modifier.weight(1f).padding(start = 11.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
-                    stringResource(R.string.quote_preview, snippet(c.text, highlight)),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Palette.Ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    stringResource(R.string.time_range, clock(item.startMs), clock(item.endMs), duration(item.durationMs)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.Meta,
                 )
-            } else {
-                Text(stringResource(R.string.audio_only), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta)
+                val c = item.conversation
+                if (c != null) {
+                    Text(
+                        stringResource(R.string.quote_preview, snippet(c.text, highlight)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Palette.Ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(stringResource(R.string.audio_only), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta)
+                }
             }
         }
     }
@@ -1292,7 +1545,8 @@ class MainActivity : ComponentActivity() {
                 Chip(selected = range == i, onClick = { range = i }, label = stringResource(label))
             }
         }
-        val all = conversations.value
+        LaunchedEffect(Unit) { if (searchIndex.value == null) readSearchIndex() }
+        val all = searchIndex.value ?: return
         if (all.values.all { it.isEmpty() }) {
             Text(stringResource(R.string.search_empty), style = MaterialTheme.typography.bodyMedium, color = Palette.Meta)
             return
@@ -1344,6 +1598,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        PendantOptions()
+
         SectionLabel(stringResource(R.string.mute_section))
         Card {
             SwitchRow(stringResource(R.string.hold_to_mute), holdMutes.value) {
@@ -1384,12 +1640,34 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        SectionLabel(stringResource(R.string.windows_section))
-        WindowsCard(windows.value) { changed ->
-            windows.value = changed
-            TimeWindows.save(this@MainActivity, changed)
-            // The chip that was filtering may have just been edited or removed.
-            if (hoursFilter.value != null && changed.none { it == hoursFilter.value }) hoursFilter.value = null
+        SectionLabel(stringResource(R.string.conversations))
+        Card {
+            Text(stringResource(R.string.split_label), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+            MinuteChips(ConversationOptions.SPLIT_MINUTES, splitMinutes.intValue) { m ->
+                ConversationOptions.setSplitMinutes(this@MainActivity, m)
+                splitMinutes.intValue = m
+                // Every day read so far was split by the old gap.
+                loaded.value = emptyMap()
+                searchIndex.value = null
+                readTranscripts()
+            }
+            HorizontalDivider(color = Palette.Track)
+            Text(stringResource(R.string.upload_wait_label), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+            MinuteChips(ConversationOptions.UPLOAD_MINUTES, uploadMinutes.intValue) { m ->
+                ConversationOptions.setUploadMinutes(this@MainActivity, m)
+                uploadMinutes.intValue = m
+            }
+        }
+
+        // Hours with nothing recorded (2026-12-06); the filters moved to Transcripts.
+        SectionLabel(stringResource(R.string.pause_section))
+        WindowsCard(
+            pauseWindows.value,
+            note = stringResource(R.string.pause_note),
+            newName = stringResource(R.string.pause_default_name),
+        ) { changed ->
+            pauseWindows.value = changed
+            PauseWindows.save(this@MainActivity, changed)
         }
 
         SectionLabel(stringResource(R.string.places_section))
@@ -1465,6 +1743,79 @@ class MainActivity : ComponentActivity() {
                 TextButton(onClick = { confirmingForget.value = true }, contentPadding = PaddingValues(0.dp)) {
                     Text(stringResource(R.string.forget_pendant), style = MaterialTheme.typography.labelLarge, color = Palette.Error)
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun MinuteChips(choices: List<Int>, chosen: Int, onPick: (Int) -> Unit) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (m in choices) Chip(selected = chosen == m, onClick = { onPick(m) }, label = stringResource(R.string.duration_minutes, m))
+        }
+    }
+
+    /** The pendant's light, its buzz and its single tap (asked for on 2026-12-06; ADR 0005). */
+    @Composable
+    private fun PendantOptions() {
+        Card {
+            Text(stringResource(R.string.led_label), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val level = ledLevel.intValue
+                for ((value, label) in listOf(LED_OFF to R.string.led_off, LED_LOW to R.string.led_low, LED_NORMAL to R.string.led_normal)) {
+                    Chip(
+                        selected = level == value || (value == LED_NORMAL && level == com.liveratti.digausted.pendant.PendantSettings.LED_UNTOUCHED),
+                        onClick = {
+                            host.settings.ledLevel = value
+                            ledLevel.intValue = value
+                            host.applyLed()
+                        },
+                        label = stringResource(label),
+                    )
+                }
+            }
+            HorizontalDivider(color = Palette.Track)
+            SwitchRow(stringResource(R.string.vibrate_pendant), vibratePendant.value) {
+                host.settings.vibratePendant = it
+                vibratePendant.value = it
+            }
+            SwitchRow(stringResource(R.string.vibrate_phone), vibratePhone.value) {
+                host.settings.vibratePhone = it
+                vibratePhone.value = it
+            }
+            if (vibratePendant.value || vibratePhone.value) {
+                Text(stringResource(R.string.vibrate_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+            HorizontalDivider(color = Palette.Track)
+            Text(stringResource(R.string.single_tap), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+            val tap = singleTap.value
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((choice, label) in listOf(
+                    SingleTap.NOTHING to R.string.tap_nothing,
+                    SingleTap.END_CONVERSATION to R.string.tap_end,
+                    SingleTap.TOGGLE_MUTE to R.string.tap_mute,
+                    SingleTap.ASSISTANT to R.string.tap_assistant,
+                )) {
+                    Chip(
+                        selected = tap == choice,
+                        onClick = {
+                            host.settings.singleTap = choice
+                            singleTap.value = choice
+                            canOverlay.value = android.provider.Settings.canDrawOverlays(this@MainActivity)
+                        },
+                        label = stringResource(label),
+                    )
+                }
+            }
+            if (tap == SingleTap.ASSISTANT && !canOverlay.value) {
+                Text(stringResource(R.string.tap_assistant_needs), style = MaterialTheme.typography.bodySmall, color = Palette.Error)
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                        }
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text(stringResource(R.string.tap_assistant_allow), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark) }
             }
         }
     }
@@ -1617,5 +1968,8 @@ class MainActivity : ComponentActivity() {
         /** The pendant's advertised name when it has not told us its own yet. */
         const val DEFAULT_PENDANT_NAME = "Omi"
         const val DAY_MS = 24 * 3_600_000L
+        const val LED_OFF = 0
+        const val LED_LOW = 10
+        const val LED_NORMAL = 50
     }
 }

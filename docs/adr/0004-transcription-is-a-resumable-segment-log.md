@@ -124,3 +124,24 @@ has been transcribed, so nothing is lost and nothing is transcribed twice.
   way — another piece follows it, or it has been quiet for 15 min.
 - The days to copy no longer come from the transcripts alone (with transcription off there are
   none): the plan reads the recording's own days and the place log's days too.
+
+## Follow-up (2026-12-06, 0.7.0): the split by speech, and the two gaps as settings
+
+- **The gap that ends a conversation is a setting** (`ConversationOptions`: 1, 2, 3, 5 or 10 min,
+  default 3). The same value splits transcribed conversations (`Conversations.of(splitMs)`) and the
+  untranscribed pieces.
+- **With transcription off, silence is heard on the phone.** A pendant that streams all day never
+  leaves a hole, so a bridge-mode piece only ended on a double tap or a disconnect. Each new chunk
+  now goes through Silero VAD (`SpeechMarker`, a fresh `SileroGate` per 30 s chunk, the model copied
+  alone by `ModelFiles.installGate`), and its speech stretches go to `<day>/speech.log` (`c` = chunk
+  heard, `s` = speech). `Conversations.untranscribed(marks)` cuts at the user's gap between speech
+  stretches, padded 1 s; a chunk not heard yet counts whole, so nothing is dropped while the gate
+  catches up. With transcription on, the recognizer's own segments do this and the log is not written.
+- **The upload wait is a setting** (1, 3, 5 or 15 min after the conversation closes, default 5;
+  `DriveJob.settleDelayMs` = split + wait + 30 s). `DrivePlan.settled` waits for the longer of the two.
+- **The Drive ledger remembers failures and finished days.** A failed upload is marked until the same
+  file goes up (the red bar); a day older than yesterday that is fully in Drive is marked done and the
+  next runs skip it (one folder name; renaming or clearing starts over).
+- **The screen reads one day at a time** (`Days.read`): today, the day shown and the days opened; the
+  search tab builds its index only when opened. Before, every status tick (1 s) listed every chunk of
+  every day on the main thread and every 10 s re-read every day's text.

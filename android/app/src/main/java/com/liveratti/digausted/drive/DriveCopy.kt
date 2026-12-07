@@ -135,12 +135,26 @@ object DriveCopy {
             var token = auth.accessToken ?: return false
             val ledger = ledger(app)
             val scratch = File(app.cacheDir, "drive")
-            val planned = plan(app)
+            val root = state(app).folder
+            val byDay = plan(app, ledger, root)
+            val planned = byDay.values.flatten()
             var uploaded = 0
             for (attempt in 0..1) {
                 try {
                     val drive = HttpDrive(token, stop = stop)
-                    uploaded += DriveSync(drive, ledger, scratch, rootName = state(app).folder, stop = stop).run(planned)
+                    val sync = DriveSync(drive, ledger, scratch, rootName = root, stop = stop)
+                    uploaded += sync.run(planned)
+                    // A day before yesterday that is all in Drive and has nothing left to
+                    // transcribe will not change again: the next runs skip it.
+                    if (!stop()) {
+                        val before = java.time.LocalDate.now().minusDays(1).toString()
+                        val transcriber = TranscriptionHost.of(app)
+                        for ((day, files) in byDay) {
+                            if (day >= before || !files.all { sync.inDrive(it) }) continue
+                            if (ChargingJob.transcribeHere(app) && transcriber.pendingMs(day) > 0) continue
+                            ledger.setDone(day, root)
+                        }
+                    }
                     if (state(app).account == null) drive.account()?.let { a -> edit(app) { putString("account", a) } }
                     break
                 } catch (e: DriveError) {
@@ -168,42 +182,55 @@ object DriveCopy {
         }
     }
 
-    /** True when the newest audio on the phone ended less than [DrivePlan.SETTLE_MS] ago. */
+    /** True when the newest audio on the phone ended less than the split plus the upload wait ago. */
     fun audioSettling(context: Context): Boolean {
         val store = PendantHost.of(context.applicationContext).store
         val newest = synchronized(store) {
-            store.days().maxOrNull()?.let { day -> store.chunks(day).maxOfOrNull { it.startedAtMs + it.durationMs } }
+            store.days().firstOrNull()?.let { day -> store.chunks(day).maxOfOrNull { it.startedAtMs + it.durationMs } }
         } ?: return false
-        return System.currentTimeMillis() - newest < DrivePlan.SETTLE_MS
+        return System.currentTimeMillis() - newest < DriveJob.settleDelayMs(context)
     }
 
     /**
      * Every day's settled conversations, as files, plus the day's place file. With transcription
      * off the audio does not wait for text, so the days come from the recording itself and not
-     * from the transcripts.
+     * from the transcripts. A past day already all in Drive is skipped ([DriveLedger.isDone]).
      */
-    private fun plan(app: Context): List<Planned> {
+    private fun plan(app: Context, ledger: DriveLedger, root: String): Map<String, List<Planned>> {
         val store = PendantHost.of(app).store
         val transcripts = TranscriptionHost.of(app).transcripts
         val places = Places.of(app).log
         val transcribe = ChargingJob.transcribeHere(app)
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
-        val ends = synchronized(store) { store.conversationEnds() }
         val placesName = app.getString(com.liveratti.digausted.R.string.places_csv_name)
+        val split = com.liveratti.digausted.transcription.ConversationOptions.splitMs(app)
+        val wait = com.liveratti.digausted.transcription.ConversationOptions.uploadWaitMs(app)
         val days = (transcripts.days() + synchronized(store) { store.days() } + places.days()).distinct().sorted()
-        return days.flatMap { day ->
-            val chunks = synchronized(store) { store.chunks(day) }
-            val conversations = Conversations.of(transcripts.segments(day), ends)
-            val waiting = Conversations.untranscribed(chunks.map { it.startedAtMs to it.durationMs }, transcripts.cursor(day), ends)
+        return days.filterNot { ledger.isDone(it, root) }.associateWith { day ->
+            val record = com.liveratti.digausted.transcription.Days.read(app, day)
             DrivePlan.day(
-                day, conversations, waiting, chunks, zone, now,
+                day, record.conversations, record.waiting, record.chunks, zone, now,
                 places = if (Places.enabled(app)) places.csv(day) else null,
                 placesName = placesName,
                 transcribe = transcribe,
+                splitMs = split,
+                waitMs = wait,
             )
         }
     }
+
+    /**
+     * Which of a day's files are in Drive and which failed, for the coloured mark in the day's
+     * list (2026-12-06). Read from the ledger the copy writes after every file.
+     */
+    class Marks(private val ledger: DriveLedger?) {
+        fun uploaded(day: String, name: String): Boolean = ledger?.fileId("$day/$name") != null
+        fun failed(day: String, name: String): Boolean = ledger?.hasFailed("$day/$name") == true
+    }
+
+    fun marks(context: Context): Marks =
+        Marks(if (state(context).on) ledger(context.applicationContext) else null)
 }
 
 /**
@@ -285,13 +312,18 @@ class DriveJob : JobService() {
             scheduler.schedule(
                 JobInfo.Builder(id, ComponentName(context, DriveJob::class.java))
                     .setRequiredNetworkType(network(context))
-                    .setMinimumLatency(SETTLE_DELAY_MS)
+                    .setMinimumLatency(settleDelayMs(context))
                     .build(),
             )
         }
 
-        /** Settle time plus a minute, so the run finds the conversation already settled. */
-        const val SETTLE_DELAY_MS = DrivePlan.SETTLE_MS + 60_000L
+        /**
+         * The silence that ends a conversation plus the user's upload wait (2026-12-06), and
+         * half a minute, so the run finds the conversation already settled.
+         */
+        fun settleDelayMs(context: Context): Long =
+            com.liveratti.digausted.transcription.ConversationOptions.splitMs(context) +
+                com.liveratti.digausted.transcription.ConversationOptions.uploadWaitMs(context) + 30_000L
 
         /** A one-off run as soon as the allowed network is there. */
         fun soon(context: Context) {

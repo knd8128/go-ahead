@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stroke icon in the design proposal's style (24 px grid): an «i» in a circle. Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF000000" android:strokeWidth="1.8" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M12,4 A8,8 0 1,1 11.99,4 Z M12,11 L12,16.5"/>
+    <path android:fillColor="#FF000000" android:pathData="M12,7.2 A1.1,1.1 0 1,1 11.99,7.2 Z"/>
+</vector>

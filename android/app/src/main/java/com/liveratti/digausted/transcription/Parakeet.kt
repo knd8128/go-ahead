@@ -47,45 +47,46 @@ class Parakeet(private val models: ModelFiles, threads: Int = 4) : SpeechEngine 
     fun newGate(): SpeechGate = SileroGate(models)
 
     fun release() = recognizer.release()
+}
 
-    private class SileroGate(models: ModelFiles) : SpeechGate {
-        private val vad = Vad(
-            null,
-            VadModelConfig(
-                sileroVadModelConfig = SileroVadModelConfig(
-                    model = models.file(ModelFiles.VAD).path,
-                    minSilenceDuration = 0.4f,
-                    maxSpeechDuration = 20f,
-                ),
-                sampleRate = Transcriber.SAMPLE_RATE,
-                numThreads = 1,
+/** Silero VAD through sherpa-onnx, the speech gate of the transcriber and of the bridge's split. */
+class SileroGate(models: ModelFiles) : SpeechGate {
+    private val vad = Vad(
+        null,
+        VadModelConfig(
+            sileroVadModelConfig = SileroVadModelConfig(
+                model = models.file(ModelFiles.VAD).path,
+                minSilenceDuration = 0.4f,
+                maxSpeechDuration = 20f,
             ),
-        )
+            sampleRate = Transcriber.SAMPLE_RATE,
+            numThreads = 1,
+        ),
+    )
 
-        override fun accept(samples: FloatArray) {
-            var k = 0
-            while (k < samples.size) {
-                val end = minOf(k + WINDOW, samples.size)
-                vad.acceptWaveform(samples.copyOfRange(k, end))
-                k = end
-            }
+    override fun accept(samples: FloatArray) {
+        var k = 0
+        while (k < samples.size) {
+            val end = minOf(k + WINDOW, samples.size)
+            vad.acceptWaveform(samples.copyOfRange(k, end))
+            k = end
         }
+    }
 
-        override fun inSpeech(): Boolean = vad.isSpeechDetected()
+    override fun inSpeech(): Boolean = vad.isSpeechDetected()
 
-        override fun flush() = vad.flush()
+    override fun flush() = vad.flush()
 
-        override fun poll(): SpeechGate.Cut? {
-            if (vad.empty()) return null
-            val s = vad.front()
-            vad.pop()
-            return SpeechGate.Cut(s.start, s.samples)
-        }
+    override fun poll(): SpeechGate.Cut? {
+        if (vad.empty()) return null
+        val s = vad.front()
+        vad.pop()
+        return SpeechGate.Cut(s.start, s.samples)
+    }
 
-        override fun release() = vad.release()
+    override fun release() = vad.release()
 
-        private companion object {
-            const val WINDOW = 512
-        }
+    private companion object {
+        const val WINDOW = 512
     }
 }

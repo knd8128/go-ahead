@@ -93,10 +93,14 @@ class AudioStore(
 
     /** One day's chunks, oldest first. */
     @Synchronized
-    fun chunks(day: String): List<Stored> =
-        (File(root, day).listFiles { f -> f.isFile && f.name.endsWith(".ogg") } ?: emptyArray())
-            .mapNotNull { f -> parse(f.name)?.let { (start, length) -> Stored(f, start, length) } }
+    fun chunks(day: String): List<Stored> {
+        // Names only, no stat per file: the name already says start and length, and the
+        // durable write only ever renames whole files into place.
+        val dir = File(root, day)
+        return (dir.list() ?: emptyArray())
+            .mapNotNull { name -> parse(name)?.let { (start, length) -> Stored(File(dir, name), start, length) } }
             .sortedBy { it.startedAtMs }
+    }
 
     @Synchronized
     fun recordedMs(day: String): Long = chunks(day).sumOf { it.durationMs }
@@ -173,10 +177,12 @@ class AudioStore(
         private const val DROPPED_FILE = "dropped.count"
         private const val ENDS_FILE = "ends.log"
         private val DAY = Regex("""\d{4}-\d{2}-\d{2}""")
+        private val CHUNK = Regex("""^(\d+)-(\d+)\.ogg$""")
 
         /** (startMs, durationMs) from a name this store wrote, or null. */
         fun parse(name: String): Pair<Long, Long>? {
-            val m = Regex("""^(\d+)-(\d+)\.ogg$""").find(name) ?: return null
+            // Compiled once: a day holds ~2 900 chunks and every list of the day parses each name.
+            val m = CHUNK.find(name) ?: return null
             return m.groupValues[1].toLong() to m.groupValues[2].toLong()
         }
     }

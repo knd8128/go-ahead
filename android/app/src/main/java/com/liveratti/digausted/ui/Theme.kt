@@ -46,6 +46,9 @@ class Shades(
     val Track: Color,
     val NavBar: Color,
     val Error: Color,
+    /** The upload mark of a conversation (2026-12-06): in Drive, and finished but not there yet. */
+    val Ok: Color,
+    val Pending: Color,
     val dark: Boolean,
 )
 
@@ -63,6 +66,8 @@ val LightShades = Shades(
     Track = Color(0xFFE2E0DA),
     NavBar = Color(0xFFEDEBE6),
     Error = Color(0xFFB3261E),
+    Ok = Color(0xFF2E7D32),
+    Pending = Color(0xFFA0760A),
     dark = false,
 )
 
@@ -86,6 +91,8 @@ val DarkShades = Shades(
     Track = Color(0xFF3A363D),
     NavBar = Color(0xFF1A181D),
     Error = Color(0xFFF2B8B5),
+    Ok = Color(0xFF81C995),
+    Pending = Color(0xFFF2C14E),
     dark = true,
 )
 

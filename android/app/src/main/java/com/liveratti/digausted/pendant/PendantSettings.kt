@@ -36,6 +36,26 @@ class PendantSettings(context: Context) {
         get() = prefs.getString(KEY_NAME, null)
         set(value) { prefs.edit().putString(KEY_NAME, value).apply() }
 
+    /** The pendant's LED, 0–100; -1 leaves whatever the pendant has (2026-12-06). */
+    var ledLevel: Int
+        get() = prefs.getInt(KEY_LED, LED_UNTOUCHED).let { if (it in 0..100) it else LED_UNTOUCHED }
+        set(value) { prefs.edit().putInt(KEY_LED, if (value in 0..100) value else LED_UNTOUCHED).apply() }
+
+    /** A buzz on the pendant for every gesture it takes. Off unless the user turns it on. */
+    var vibratePendant: Boolean
+        get() = prefs.getBoolean(KEY_VIBRATE_PENDANT, false)
+        set(value) { prefs.edit().putBoolean(KEY_VIBRATE_PENDANT, value).apply() }
+
+    /** The same buzz on the phone. */
+    var vibratePhone: Boolean
+        get() = prefs.getBoolean(KEY_VIBRATE_PHONE, false)
+        set(value) { prefs.edit().putBoolean(KEY_VIBRATE_PHONE, value).apply() }
+
+    /** What a single tap does; nothing unless the user chose. */
+    var singleTap: ButtonPolicy.SingleTap
+        get() = ButtonPolicy.SingleTap.entries.firstOrNull { it.name == prefs.getString(KEY_SINGLE_TAP, null) } ?: ButtonPolicy.SingleTap.NOTHING
+        set(value) { prefs.edit().putString(KEY_SINGLE_TAP, value.name).apply() }
+
     fun loadLinks(): LinkLedger = LinkLedger.fromJson(prefs.getString(KEY_LINKS, null))
     fun saveLinks(ledger: LinkLedger) { prefs.edit().putString(KEY_LINKS, ledger.toJson()).apply() }
     fun loadMute(): Mute = Mute.fromJson(prefs.getString(KEY_MUTE, null))
@@ -57,5 +77,10 @@ class PendantSettings(context: Context) {
         private const val KEY_NAME = "deviceName"
         private const val KEY_LINKS = "links"
         private const val KEY_MUTE = "mute"
+        private const val KEY_LED = "ledLevel"
+        private const val KEY_VIBRATE_PENDANT = "vibratePendant"
+        private const val KEY_VIBRATE_PHONE = "vibratePhone"
+        private const val KEY_SINGLE_TAP = "singleTap"
+        const val LED_UNTOUCHED = -1
     }
 }

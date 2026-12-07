@@ -104,8 +104,18 @@ class PendantService : Service() {
         /** The link in one line, for the screen. */
         fun describe(context: Context, s: PendantBridge.Status): String {
             if (s.mutedUntil != null) return context.getString(R.string.status_muted)
+            s.scheduledUntil?.let { until ->
+                val at = java.time.format.DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.systemDefault())
+                    .format(java.time.Instant.ofEpochMilli(until))
+                return context.getString(R.string.status_scheduled, at)
+            }
             val link = context.getString(statusText(s))
-            return s.battery?.let { context.getString(R.string.status_with_battery, link, it) } ?: link
+            val battery = s.battery ?: return link
+            val charging = s.charging ?: return context.getString(R.string.status_with_battery, link, battery)
+            return context.getString(
+                R.string.status_with_battery_charge, link, battery,
+                context.getString(if (charging) R.string.charging else R.string.not_charging),
+            )
         }
 
         /**

@@ -124,7 +124,7 @@
 
     <!-- Horarios (0.5.0) -->
     <string name="windows_section">Horarios</string>
-    <string name="windows_note">Elige un horario en Hoy y solo se listan las conversaciones de esas horas, todos los días. Los nombres y las horas los cambias tú.</string>
+    <string name="windows_note">Elige un horario en Transcripciones y solo se listan las conversaciones de esas horas, todos los días. Los nombres y las horas los cambias tú.</string>
     <string name="window_work">Trabajo</string>
     <string name="window_personal">Personal</string>
     <string name="window_any">Todas</string>
@@ -212,4 +212,60 @@
     <string name="notification_stop">Detener</string>
     <string name="status_backed_up">%1$s \u00B7 respaldado %2$s</string>
     <string name="status_backup_waiting">%1$s \u00B7 sin respaldar todavía</string>
+
+    <!-- 0.7.0 (2026-12-06): four tabs, the day at a time, the pendant's light, buzz and tap. -->
+    <string name="tab_transcripts">Transcripciones</string>
+    <string name="summary_title">Lo de hoy</string>
+    <string name="summary_recorded">%1$s grabado</string>
+    <string name="summary_conversations">%1$d conversaciones</string>
+    <string name="summary_conversation_one">1 conversación</string>
+    <string name="summary_uploaded">En Drive</string>
+    <string name="summary_pending">Sin subir</string>
+    <string name="summary_failed">Con error</string>
+    <string name="summary_see_all">Ver las conversaciones de hoy</string>
+    <string name="action_phone_mic">Grabar con celular</string>
+    <string name="action_phone_mic_stop">Detener celular</string>
+    <string name="more_info">Más información</string>
+    <string name="info_title">Estos botones</string>
+    <string name="info_transcription_off">Transcripción apagada</string>
+    <string name="info_pendant">El collar deja de grabar hasta que lo vuelvas a activar.</string>
+    <string name="ok">Entendido</string>
+    <string name="status_scheduled">En pausa por horario hasta las %1$s</string>
+    <string name="card_paused_schedule">En pausa por horario</string>
+    <string name="charging">cargando</string>
+    <string name="not_charging">sin cargar</string>
+    <string name="card_connected_battery_charge">%1$s conectado · batería %2$d\u00A0%% · %3$s</string>
+    <string name="status_with_battery_charge">%1$s · batería %2$d\u00A0%% · %3$s</string>
+    <string name="day_previous">Día anterior</string>
+    <string name="day_next">Día siguiente</string>
+    <string name="day_empty">No se grabó nada este día.</string>
+    <string name="day_recorded">%1$s grabado</string>
+    <string name="filters_edit">Editar horarios</string>
+    <string name="filters_title">Horarios para filtrar</string>
+    <string name="upload_done">En Drive</string>
+    <string name="upload_pending">Sin subir todavía</string>
+    <string name="upload_failed">Falló al subir</string>
+    <string name="pause_section">Horarios de pausa</string>
+    <string name="pause_note">En estas horas no se graba nada, todos los días, ni del collar ni del celular. La grabación vuelve sola cuando terminan.</string>
+    <string name="pause_default_name">Pausa</string>
+    <string name="pause_add">Agregar horario</string>
+    <string name="led_label">Luz del collar</string>
+    <string name="led_off">Apagada</string>
+    <string name="led_low">Baja</string>
+    <string name="led_normal">Normal</string>
+    <string name="vibrate_pendant">Vibrar el collar en cada acción</string>
+    <string name="vibrate_phone">Vibrar también el celular</string>
+    <string name="vibrate_note">Una vibración corta: un toque. Dos: se cerró la conversación. Una larga: silenciado. Tres: vuelve a grabar.</string>
+    <string name="single_tap">Un toque</string>
+    <string name="tap_nothing">Nada</string>
+    <string name="tap_end">Cerrar conversación</string>
+    <string name="tap_mute">Silenciar</string>
+    <string name="tap_assistant">Asistente de voz</string>
+    <string name="tap_assistant_needs">Para abrir el asistente con la pantalla apagada, Android pide «Mostrar sobre otras apps».</string>
+    <string name="tap_assistant_allow">Permitir</string>
+    <string name="split_label">Cerrar la conversación tras este silencio</string>
+    <string name="upload_wait_label">Subir a Drive este tiempo después de cerrarla</string>
+    <string name="action_pause_pendant">Pausar collar</string>
+    <string name="action_turn_on_pendant">Activar collar</string>
+    <string name="summary_waiting">%1$s en espera de transcribir</string>
 </resources>

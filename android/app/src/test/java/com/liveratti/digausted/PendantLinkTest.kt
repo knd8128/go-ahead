@@ -160,11 +160,11 @@ class PendantLinkTest {
     // -- the button -------------------------------------------------------------------------------
 
     @Test
-    fun `the gesture table is fixed, and the single tap does nothing yet`() {
+    fun `the gesture table is fixed, and the single tap does nothing by default`() {
         assertEquals(ButtonPolicy.Action.TOGGLE_MUTE, ButtonPolicy.action(OmiButton.Event.RELEASE, holdMutes = true))
         assertEquals(ButtonPolicy.Action.NOTHING, ButtonPolicy.action(OmiButton.Event.RELEASE, holdMutes = false))
         assertEquals(ButtonPolicy.Action.END_CONVERSATION, ButtonPolicy.action(OmiButton.Event.DOUBLE_TAP, holdMutes = true))
-        // The mark waits on Phase 0's false-tap rate: absent, not off.
+        // Off until the user gives it a job in Settings (2026-12-06).
         assertEquals(ButtonPolicy.Action.NOTHING, ButtonPolicy.action(OmiButton.Event.SINGLE_TAP, holdMutes = true))
         assertEquals(ButtonPolicy.Action.NOTHING, ButtonPolicy.action(OmiButton.Event.LONG_TAP, holdMutes = true))
         assertEquals(ButtonPolicy.Action.NOTHING, ButtonPolicy.action(OmiButton.Event.PRESS, holdMutes = true))
@@ -196,11 +196,15 @@ class PendantLinkTest {
     }
 
     @Test
-    fun `the bridge writes nothing to the pendant but its own subscriptions`() {
-        // Only descriptor writes (CCCD on/off). No clock, no gain, no LED, no
-        // haptic: every pendant write stays on the iPhone until argued here.
-        assertFalse(pendantSources.contains("writeCharacteristic("))
+    fun `the bridge writes to the pendant only its subscriptions, the LED and the buzz`() {
+        // ADR 0005 (2026-12-06): one door for a characteristic write, and it refuses any
+        // characteristic outside OmiSettings.WRITABLE. No clock, no mic gain, no firmware.
+        assertEquals(1, Regex("""writeCharacteristic\(""").findAll(pendantSources).count())
+        assertTrue(pendantSources.contains("if (c.uuid !in OmiSettings.WRITABLE) return"))
         assertTrue(pendantSources.contains("writeDescriptor("))
+        for (word in listOf("19B10012", "19B10031", "MIC_GAIN", "TIME_SYNC")) {
+            assertFalse("the bridge mentions $word", pendantSources.contains(word))
+        }
     }
 
     @Test

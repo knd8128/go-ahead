@@ -45,6 +45,9 @@ class TranscriptionHost private constructor(context: Context) {
     /** Audio not yet transcribed, per day, newest first. Reads files; call off the main thread when it can be long. */
     fun pending(): List<Pair<String, Long>> = transcriber(null).pending()
 
+    /** One day's audio not transcribed yet, without reading the other days. */
+    fun pendingMs(day: String): Long = transcriber(null).pendingMs(day)
+
     /**
      * Starts a run, or joins the one running. [sliceMs] limits it (the charging job); null means
      * until done (the user asked). [done] gets true when nothing is left to transcribe.
