@@ -107,10 +107,10 @@ Not built (large; no date): the per-conversation status map with a forced retry;
 1-minute blocks at the same minute. Status: proposed.
 
 Release delivery (2026-12-07): Abraham asked for 0.8.0 to go to both users once the release is
-up — the detailed [1]–[5] answer to the one who asked, a summary to the other. Status: agreed, in
-progress. The direct upload of the 730 MB APK to GitHub from the maintainer's network timed out
+up — the detailed [1]–[5] answer to the one who asked, a summary to the other. Status: done (released
+and sent the same day). The direct upload of the 730 MB APK to GitHub from the maintainer's network timed out
 (HTTP 408 at ~45 KB/s), so the APK goes to a fast server with rsync's delta against 0.7.0 and is
-uploaded to the release from there. Next: publish the draft `v0.8.0`, check the download, send.
+uploaded to the release from there (87 MB sent instead of 730 MB).
 Idea, proposed: shrink what each release has to upload (the model files dominate the APK and do not
 change between versions) — a download of the model on first run would cut each release to a few MB,
 but it is a network fetch the app does not do today (ADR 0001 allows it only for the model, if
