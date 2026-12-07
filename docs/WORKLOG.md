@@ -23,8 +23,16 @@ Chrome»), the notification on channel `pendant_visible` with the new icon outsi
 **Pending** — On a real phone and pendant: the single tap reaching the assistant or an app with the
 screen on and off; the notification coming back after «Borrar» on Samsung (a Pixel never lets the
 user clear it, so the emulator cannot show it). The large asks of the round, when Abraham says.
+Release: draft `v0.8.0` on GitHub has no asset yet — `gh release upload` from the maintainer's
+network failed with HTTP 408 after hours at ~45 KB/s; the APK is being rsync'd (delta against
+0.7.0) to a fast server to upload from there. Then publish the draft, check the link, and send the
+users the answer (Abraham: "dejalo subiendo", "mándasela también a Joe cuando termine").
 
 **Blocked** — Nothing.
+
+**Notes** — The session's scratchpad (with the release copy of the APK) was wiped mid-session; the
+build output `app/build/outputs/apk/debug/app-debug.apk` (checked: versionCode 10, 0.8.0) is the
+source now.
 
 ## 2026-12-06 — 0.7.0: a user's thirteen asks
 

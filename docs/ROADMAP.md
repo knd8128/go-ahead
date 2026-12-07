@@ -106,6 +106,16 @@ Not built (large; no date): the per-conversation status map with a forced retry;
 `.ogg` to Drive without waiting for transcription; the diagnosis of 95 disconnections a week and the
 1-minute blocks at the same minute. Status: proposed.
 
+Release delivery (2026-12-07): Abraham asked for 0.8.0 to go to both users once the release is
+up — the detailed [1]–[5] answer to the one who asked, a summary to the other. Status: agreed, in
+progress. The direct upload of the 730 MB APK to GitHub from the maintainer's network timed out
+(HTTP 408 at ~45 KB/s), so the APK goes to a fast server with rsync's delta against 0.7.0 and is
+uploaded to the release from there. Next: publish the draft `v0.8.0`, check the download, send.
+Idea, proposed: shrink what each release has to upload (the model files dominate the APK and do not
+change between versions) — a download of the model on first run would cut each release to a few MB,
+but it is a network fetch the app does not do today (ADR 0001 allows it only for the model, if
+decided). Not decided.
+
 ### 2026-12-06 — Fourth round: thirteen asks from a user (0.6.1 → 0.7.0)
 
 A user sent thirteen numbered asks and wanted each one answered by number: app or firmware, plan and
