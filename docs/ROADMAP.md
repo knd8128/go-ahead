@@ -1,6 +1,6 @@
 # Roadmap and decision register
 
-Living doc. Last revision: 2026-12-06. Dates are always absolute.
+Living doc. Last revision: 2026-12-07. Dates are always absolute.
 Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocked on a third party
 
 ## Priorities (2026-12-06)
@@ -103,6 +103,10 @@ firmware change. Built in 0.7.0 unless marked otherwise.
 Decided (Claude): the pendant writes stay at two characteristics behind one guarded function, with the
 source wall kept in `PendantLinkTest` (ADR 0005); mic gain, clock and any update door stay out. The
 `#B8860B` yellow failed 3:1 on paper and became `#A0760A`.
+
+Released 2026-12-07 (`v0.7.0`) and sent to both users: the answer [1]–[13] to the one who asked, a
+summary to the other. Next: their screenshots of battery and of the LED, buzz and charging on a real
+pendant. Status: done (0.7.0); pendant-side behaviour unverified.
 
 ### 2026-12-02 (16:37) — Leo's first feedback on 0.6.0
 

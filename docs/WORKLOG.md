@@ -15,7 +15,10 @@ second). ADR 0005 (the app writes the LED and the buzz to the pendant); ADR 0004
 133 JVM tests (`ReleaseSevenTest` new). Emulator (Medium_Phone_API_36.1, es-MX): the four tabs, the
 day view with the calendar, the ⓘ dialog, the settings; a pause window over the current time filed no
 chunk in 100 s of phone mic, and without it two chunks were filed and the VAD wrote `speech.log`. Same
-signing key as 0.6.1.
+signing key as 0.6.1. Released 2026-12-07 as GitHub release `v0.7.0` with asset
+`go-ahead-0.7.0.apk` (731 915 888 bytes; the first upload timed out with HTTP 408, the retry landed and
+the download link answers 200 with the same length). The answer by number went to the user who asked,
+and a summary to the other user, at Abraham's request.
 
 **Decided** — See the register. The phone's mic stays open inside a pause window (it files nothing).
 
