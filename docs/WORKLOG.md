@@ -5,7 +5,8 @@ in here (see `CLAUDE.md`).
 
 ## 2026-12-07 — 0.8.0: a user's fifth round, small and medium asks
 
-**Done** — A user confirmed 0.7.0 on his phone (speed, tabs, charging flag, LED off and the pendant's
+**Done** — Abraham: "atiende los chicos y medianos" (and, for the release, "dejalo subiendo",
+"mándasela también a Joe cuando termine"). A user confirmed 0.7.0 on his phone (speed, tabs, charging flag, LED off and the pendant's
 buzz worked) and sent a fifth list. Abraham asked for the small and medium asks only (register
 2026-12-07). Built as 0.8.0 (code 10): the ongoing notification re-posted when cleared and shown on a
 «default», soundless channel with the app's microphone icon (`ic_stat_mic`); colour-blind upload

@@ -33,7 +33,7 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
 
 - 🚧 Phase 0, choosing the recognizer: `eval/` + `docs/research/01-on-device-stt-android.md`. Parakeet TDT v3 int8 (ADR 0002): 20.9 % WER, 1 h ≈ 3.5 min and ≈ 48 mAh on a Pixel 11 Pro. whisper.cpp is too slow on a phone; ML Kit advanced 25.2 %, fallback only; ML Kit basic unmeasured.
 - 🚧 Phase 2, transcription and export: `android/.../transcription/`, ADR 0004 (+ follow-ups). Runs on a user's phone (0.2.0); 0.3.0 adds untranscribed audio, joined multi/day export and off-charger transcription. Drive copy (`drive/`, ADR 0001 follow-ups) and the audio player released in 0.4.0 (2026-12-01); 0.4.1 swaps A's teal for an aubergine accent `#5B2B66`.
-- 🚧 Phase 3, the fifth round: 0.8.0 (2026-12-07) — the small and medium asks: notification that
+- 🚧 Phase 3, the fifth round: 0.8.0 (2026-12-07, released to both users) — the small and medium asks: notification that
   comes back and shows the app's icon, colour-blind marks, location on Today, single tap opens apps
   (`pendant/BackgroundStart.kt`). The large asks wait (roadmap 2026-12-07).
 - 🚧 Phase 3, the fourth round: 0.7.0 (2026-12-06) answers a user's thirteen asks — four tabs and one

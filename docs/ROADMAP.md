@@ -5,7 +5,8 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-07)
 
-0. 0.8.0 (2026-12-07): the fifth round's small and medium asks, register below. Next from that round
+0. 0.8.0 (2026-12-07, released and sent to both users): the fifth round's small and medium asks,
+   register below. Next from that round
    when Abraham says: the status map with retry, Drive not waiting for transcription, the
    disconnections.
 1. 0.7.0 (2026-12-06) on the users' phones: the thirteen asks of the fourth round, register below.
