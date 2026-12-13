@@ -79,7 +79,7 @@ class LinkLedger {
 
     companion object {
         const val WINDOW_MS = 7L * 24 * 3600 * 1000
-        const val MAX_RECORDS = 200
+        const val MAX_RECORDS = 1000
         const val MAX_REASON = 120
 
         /**

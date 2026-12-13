@@ -1,11 +1,14 @@
 # Roadmap and decision register
 
-Living doc. Last revision: 2026-12-07. Dates are always absolute.
+Living doc. Last revision: 2026-12-13. Dates are always absolute.
 Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocked on a third party
 
-## Priorities (2026-12-07)
+## Priorities (2026-12-13)
 
-0. 0.8.0 (2026-12-07, released and sent to both users): the fifth round's small and medium asks,
+0. 0.9.0 (2026-12-13): the fifth round's large asks — Drive without waiting for transcription, the
+   status map with retry, the connection diagnosis. Next: the users' diagnosis file to explain the
+   drops and the 1-minute blocks, and Silero's battery cost now that it runs in both modes.
+   0.8.0 (2026-12-07, released and sent to both users): the fifth round's small and medium asks,
    register below. Next from that round
    when Abraham says: the status map with retry, Drive not waiting for transcription, the
    disconnections.
@@ -69,6 +72,25 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-13 — The fifth round's large asks (0.8.0 → 0.9.0)
+
+Abraham asked to advance what the user asked for and send a version to both users at the end.
+No new ask from the users since 0.8.0, so the three large ones of 2026-12-07 were built:
+- **Audio to Drive without waiting for transcription** ✅ — see ADR 0001 follow-up 2026-12-13.
+  Decided (Claude): the speech gate runs in both modes; the text keeps the audio's Drive name; a
+  stretch continuing an already transcribed conversation waits, so no file is split. Status: done.
+- **Status map per conversation with a forced retry** ✅ — «Dónde está» on the conversation screen;
+  retry = clear the failure and ask for a Drive run, or «Transcribir ahora». A retry never bypasses
+  the user's Wi-Fi-only rule. Status: done.
+- **Diagnosis of the disconnections and the 1-minute blocks** ✅ (the tool, not the answer) —
+  «Conexión del collar» and a shared text file. The answer waits for the user's file. Status: done
+  (tool) / proposed (diagnosis).
+- Idea, proposed: once a user's file shows the pattern, decide whether the reconnect policy or the
+  chunk cut on a drop should change. Not decided.
+
+Release delivery (2026-12-13): to both users when the release is up, the detailed answer to the one
+who asked, a summary to the other. Status: agreed.
 
 ### 2026-12-07 — Fifth round: a user's asks after 0.7.0 (0.7.0 → 0.8.0)
 

@@ -3,6 +3,41 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-13 — 0.9.0: the fifth round's large asks
+
+**Done** — Abraham asked to advance what the user asked for and send a version to both users at the end.
+The three large asks of the fifth round (register 2026-12-07), built as 0.9.0 (code 11):
+- **Drive no longer waits for transcription** — the speech gate hears every chunk in both modes, so
+  audio waiting for the transcriber ends on silence; a finished stretch goes up as `.ogg` after the
+  upload wait, and its `.txt`/`.srt` follow under the same name (the ledger keeps each audio
+  file's stretch; `DrivePlan.names`). Chunks wake the copy with transcription on too. ADR 0001
+  follow-up.
+- **Status map with retry** — the conversation screen opens on «Dónde está»: audio on the phone,
+  transcription (done, off, running, failed, waiting for the charger or battery saver, or how much
+  audio is ahead in the queue) and Drive (in Drive since when, uploads at what time, in line, Wi-Fi
+  only, sign-in, or the failure with Drive's HTTP code). «Transcribir ahora» and «Reintentar subida»
+  (clears the red mark, asks for a run) sit under it.
+- **The disconnections** — Settings → pendant → «Ver detalle» opens «Conexión del collar»: the
+  week's drops bucketed by how long the pendant stayed away, by Android's GATT status, the busiest
+  hour, and the latest hundred with their times; «Compartir diagnóstico» shares a text file with
+  only times, lengths and codes, plus each day's chunk holes and conversation pieces (no audio, no
+  words). `LinkLedger.MAX_RECORDS` 200 → 1000: a week of ~95 drops (plus as many reconnects) was
+  close to the old cap.
+143 JVM tests (`ReleaseNineTest` new). Emulator (Medium_Phone_API_36.1, es-MX): the status map on a
+phone-mic recording, the connection screen and the shared file with seeded link records
+(restored afterwards).
+
+**Decided** — The 1-minute blocks at the same minute are not explained from code: drops cut the
+current chunk but never end a conversation (only a double tap writes `ends.log`), so the
+diagnosis file is how to tell. The GATT labels name what Android documents for each code, never
+who closed the link.
+
+**Pending** — On a user's phone: the audio reaching Drive while the transcription queue is long,
+and the text landing beside it with the same name; their diagnosis file for the drops. The Silero
+pass now runs with transcription on too: its battery cost on their phones is unmeasured.
+
+**Blocked** — Nothing.
+
 ## 2026-12-07 — 0.8.0: a user's fifth round, small and medium asks
 
 **Done** — Abraham: "atiende los chicos y medianos" (and, for the release, "dejalo subiendo",

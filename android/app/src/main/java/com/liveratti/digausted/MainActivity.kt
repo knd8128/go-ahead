@@ -89,6 +89,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.FileProvider
 import androidx.compose.ui.unit.dp
 import com.liveratti.digausted.pendant.ButtonPolicy.SingleTap
+import com.liveratti.digausted.pendant.LinkLedger
+import com.liveratti.digausted.pendant.LinkReport
 import com.liveratti.digausted.pendant.Mute
 import com.liveratti.digausted.pendant.Omi
 import com.liveratti.digausted.pendant.PendantBridge
@@ -182,6 +184,10 @@ class MainActivity : ComponentActivity() {
     /** Past days' recorded time, read once: a finished day does not grow. */
     private val pastRecorded = HashMap<String, Long>()
     private val opened = mutableStateOf<Pair<String, Long>?>(null)
+    /** The row whose upload the user asked to try again, to say so on its status map. */
+    private val retried = mutableStateOf<Pair<String, Long>?>(null)
+    /** The pendant's link records, read when the user opens the connection screen (0.9.0). */
+    private val linkRecords = mutableStateOf<List<LinkLedger.Record>?>(null)
     private val selecting = mutableStateOf(false)
     private val anyTime = mutableStateOf(true)
     /**
@@ -476,8 +482,7 @@ class MainActivity : ComponentActivity() {
         ) return Upload.RECORDING
         val d = drive.value
         if (!d.on) return Upload.NONE
-        val zone = ZoneId.systemDefault()
-        val name = (item.conversation?.let { Export.baseName(it, zone) } ?: Export.baseName(item.startMs, zone)) + ".ogg"
+        val name = driveBase(item) + ".ogg"
         val marks = uploads.value
         if (marks.uploaded(item.day, name)) return Upload.DONE
         if (marks.failed(item.day, name)) return Upload.FAILED
@@ -485,6 +490,26 @@ class MainActivity : ComponentActivity() {
         if (now - item.endMs < splitMinutes.intValue * 60_000L) return Upload.NONE
         val due = now - item.endMs > (splitMinutes.intValue + uploadMinutes.intValue) * 60_000L + 5 * 60_000L
         return if (due && (d.failed || d.needsSignIn)) Upload.FAILED else Upload.PENDING
+    }
+
+    /**
+     * The name of [item]'s files in Drive: the name its audio already has there when it went up
+     * before its text (0.9.0), otherwise the minute it started, as the export names it.
+     */
+    private fun driveBase(item: Item): String {
+        val zone = ZoneId.systemDefault()
+        val fallback = item.conversation?.let { Export.baseName(it, zone) } ?: Export.baseName(item.startMs, zone)
+        return uploads.value.base(item.day, item.startMs, item.endMs, fallback)
+    }
+
+    /** The user asked to try [item]'s upload again from its status map (0.9.0). */
+    private fun retryUpload(item: Item) {
+        val base = driveBase(item)
+        retried.value = item.key
+        io.execute {
+            DriveCopy.retry(this, item.day, listOf("$base.ogg", "$base.txt", "$base.srt"))
+            main.post { readTranscripts() }
+        }
     }
 
     private fun isPicked(item: Item): Boolean =
@@ -859,6 +884,11 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun App() {
+        if (linkRecords.value != null) {
+            BackHandler { linkRecords.value = null }
+            LinksScreen(linkRecords.value.orEmpty())
+            return
+        }
         val open = item(opened.value)
         if (open != null) {
             BackHandler { opened.value = null }
@@ -1551,6 +1581,7 @@ class MainActivity : ComponentActivity() {
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                StatusMap(item)
                 if (c == null) {
                     Text(stringResource(R.string.untranscribed_body), style = MaterialTheme.typography.bodyLarge, color = Palette.Meta)
                 }
@@ -1578,6 +1609,226 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** How far along a step of a conversation's status map is (0.9.0). */
+    private enum class Step { DONE, WAITING, FAILED, OFF }
+
+    /**
+     * Where a conversation is (0.9.0, asked for by a user): its audio on the phone, its text,
+     * its copy in Drive, each with why it waits or failed, and a button to try again.
+     */
+    @Composable
+    private fun StatusMap(item: Item) {
+        val now = System.currentTimeMillis()
+        val record = loaded.value[item.day]
+        val onPhone = record == null || Export.chunksOf(item.startMs, item.endMs, record.chunks).isNotEmpty()
+        val t = tStatus.value
+        val idle = t.phase == TranscriptionHost.Phase.IDLE
+        val split = splitMinutes.intValue * 60_000L
+        val wait = uploadMinutes.intValue * 60_000L
+
+        val (textStep, textSaid) = when {
+            item.conversation != null -> Step.DONE to stringResource(R.string.step_text_done)
+            !transcribeHere.value -> Step.OFF to stringResource(R.string.step_text_off)
+            !idle -> Step.WAITING to stringResource(R.string.step_text_running)
+            !modelAvailable.value -> Step.FAILED to stringResource(R.string.step_text_no_model)
+            t.failed -> Step.FAILED to stringResource(R.string.step_text_failed)
+            !ChargingJob.mayRun(this) -> Step.WAITING to stringResource(R.string.step_text_saver)
+            !anyTime.value && getSystemService(android.os.BatteryManager::class.java)?.isCharging != true ->
+                Step.WAITING to stringResource(R.string.step_text_charger)
+            else -> {
+                // The transcriber takes the newest day first and each day from its oldest audio.
+                val ahead = pending.value.filterKeys { it > item.day }.values.sum() +
+                    (record?.waiting.orEmpty().filter { it.startMs < item.startMs }.sumOf { it.durationMs })
+                Step.WAITING to if (ahead >= 60_000L) stringResource(R.string.step_text_queue, duration(ahead))
+                else stringResource(R.string.step_text_queue_short)
+            }
+        }
+
+        val d = drive.value
+        val marks = uploads.value
+        val base = driveBase(item)
+        val due = item.endMs + split + wait
+        val (driveStep, driveSaid) = when {
+            !d.on -> Step.OFF to stringResource(R.string.step_drive_off)
+            marks.uploaded(item.day, "$base.ogg") -> Step.DONE to marks.uploadedAt(item.day, "$base.ogg").let { at ->
+                if (at > 0) stringResource(R.string.step_drive_done, clock(at)) else stringResource(R.string.step_drive_done_plain)
+            }
+            now - item.endMs < split -> Step.WAITING to stringResource(R.string.step_drive_open)
+            marks.failed(item.day, "$base.ogg") -> Step.FAILED to driveFailure(marks.failureCode(item.day, "$base.ogg"))
+            d.needsSignIn -> Step.FAILED to stringResource(R.string.step_drive_sign_in)
+            now < due -> Step.WAITING to stringResource(R.string.step_drive_at, clock(due))
+            d.running -> Step.WAITING to stringResource(R.string.step_drive_running)
+            d.wifiOnly -> Step.WAITING to stringResource(R.string.step_drive_queue_wifi)
+            else -> Step.WAITING to stringResource(R.string.step_drive_queue)
+        }
+        val overdue = driveStep == Step.WAITING && now > due + 5 * 60_000L && !d.running
+        val canRetryUpload = d.on && !d.needsSignIn && (driveStep == Step.FAILED || overdue)
+        val canTranscribe = item.conversation == null && transcribeHere.value && modelAvailable.value && idle
+
+        Card {
+            Text(stringResource(R.string.status_map_title), style = MaterialTheme.typography.titleSmall, color = Palette.Ink)
+            StepLine(
+                R.string.step_audio,
+                if (onPhone) Step.DONE else Step.OFF,
+                if (onPhone) stringResource(R.string.step_audio_saved, duration(item.durationMs)) else stringResource(R.string.step_audio_gone),
+            )
+            StepLine(R.string.step_text, textStep, textSaid)
+            StepLine(R.string.step_drive, driveStep, driveSaid)
+            if (canTranscribe || canRetryUpload) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    if (canTranscribe) SmallButton(stringResource(R.string.transcribe_now)) { transcribeNow() }
+                    if (canRetryUpload) SmallButton(stringResource(R.string.retry_upload)) { retryUpload(item) }
+                }
+            }
+            if (retried.value == item.key && driveStep != Step.DONE) {
+                Text(stringResource(R.string.retry_requested), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+        }
+    }
+
+    @Composable
+    private fun driveFailure(code: Int): String = when (code) {
+        0 -> stringResource(R.string.step_drive_failed_net)
+        401 -> stringResource(R.string.step_drive_failed_auth)
+        403 -> stringResource(R.string.step_drive_failed_403)
+        404 -> stringResource(R.string.step_drive_failed_404)
+        429, in 500..599 -> stringResource(R.string.step_drive_failed_server)
+        else -> stringResource(R.string.step_drive_failed_code, code)
+    }
+
+    /** One step: a mark in the step's colour, its name, and what it says; the word carries it, not the hue. */
+    @Composable
+    private fun StepLine(name: Int, step: Step, said: String) {
+        val color = when (step) {
+            Step.DONE -> Palette.Ok
+            Step.WAITING -> Palette.Pending
+            Step.FAILED -> Palette.Failed
+            Step.OFF -> Palette.Muted
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.padding(top = 5.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(name), style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+                Text(said, style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+        }
+    }
+
+    // -- the pendant's connection (0.9.0) ------------------------------------------------
+
+    private fun openLinks() {
+        io.execute {
+            val records = com.liveratti.digausted.pendant.PendantSettings(this).loadLinks().records
+            main.post { linkRecords.value = records }
+        }
+    }
+
+    @Composable
+    private fun gattLabel(code: Int?): String = when (code) {
+        null -> stringResource(R.string.gatt_unknown)
+        8 -> stringResource(R.string.gatt_8)
+        19 -> stringResource(R.string.gatt_19)
+        22 -> stringResource(R.string.gatt_22)
+        133 -> stringResource(R.string.gatt_133)
+        else -> stringResource(R.string.gatt_other, code)
+    }
+
+    /**
+     * Every disconnection of the week: how long the pendant stayed away and what Android said,
+     * and a text file with the same and the holes in the audio, for the user to send.
+     */
+    @Composable
+    private fun LinksScreen(records: List<LinkLedger.Record>) {
+        val now = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        val outages = remember(records) { LinkReport.outages(records, now) }
+        val summary = remember(outages) { LinkReport.summary(outages, now, zone) }
+        val when_ = remember { SimpleDateFormat("EEE d HH:mm", Locale.getDefault()) }
+        Column(Modifier.fillMaxSize().background(Palette.Paper).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { linkRecords.value = null }) {
+                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = Palette.Ink, modifier = Modifier.size(24.dp))
+                }
+                Text(stringResource(R.string.links_title), style = MaterialTheme.typography.titleLarge, color = Palette.Ink)
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Card {
+                    Text(stringResource(R.string.links_week, summary.drops), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+                    if (summary.drops > 0) {
+                        val by = summary.byAway
+                        for ((away, res) in listOf(
+                            LinkReport.Away.UNDER_10S to R.string.links_back_10s,
+                            LinkReport.Away.UNDER_1MIN to R.string.links_back_1min,
+                            LinkReport.Away.UNDER_10MIN to R.string.links_back_10min,
+                            LinkReport.Away.LONGER to R.string.links_back_longer,
+                        )) {
+                            Text(stringResource(res, by[away] ?: 0), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                        }
+                        summary.busiestHour?.let { (h, n) ->
+                            Text(stringResource(R.string.links_busiest, String.format(Locale.ROOT, "%02d:00", h), n), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                        }
+                    }
+                }
+                if (summary.byCode.isNotEmpty()) {
+                    Card {
+                        Text(stringResource(R.string.links_codes), style = MaterialTheme.typography.titleSmall, color = Palette.Ink)
+                        for ((code, n) in summary.byCode) {
+                            Text(stringResource(R.string.links_code_line, gattLabel(code), n), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                        }
+                    }
+                }
+                Card {
+                    Text(stringResource(R.string.links_recent), style = MaterialTheme.typography.titleSmall, color = Palette.Ink)
+                    if (outages.isEmpty()) Text(stringResource(R.string.links_none), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                    for (o in outages.asReversed().take(100)) {
+                        val at = when_.format(Date(o.downAt))
+                        val label = gattLabel(LinkReport.code(o.reason))
+                        Text(
+                            if (o.upAt != null) stringResource(R.string.links_row, at, duration(o.awayMs(now), seconds = true), label)
+                            else stringResource(R.string.links_row_open, at, label),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.Meta,
+                        )
+                    }
+                }
+            }
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp)) {
+                Text(stringResource(R.string.links_share_body), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                OutlinedButton(onClick = { shareLinks(records) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp)) {
+                    Text(stringResource(R.string.links_share), style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+                }
+            }
+        }
+    }
+
+    /** The diagnosis as a text file the user shares where they like (ADR 0001: only by their hand). */
+    private fun shareLinks(records: List<LinkLedger.Record>) {
+        io.execute {
+            val store = host.store
+            val days = synchronized(store) { store.days() }.take(7)
+            val rows = days.map { day ->
+                val r = Days.read(this, day)
+                Triple(
+                    day,
+                    r.chunks.map { it.startedAtMs to it.durationMs },
+                    (r.conversations.map { it.startMs to it.endMs } + r.waiting.map { it.startMs to it.endMs }).sortedBy { it.first },
+                )
+            }
+            val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { null }
+            val header = listOf(
+                "app ${version ?: "?"}",
+                "phone ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.SDK_INT}",
+                "split ${splitMinutes.intValue} min, upload wait ${uploadMinutes.intValue} min, transcription ${if (transcribeHere.value) "on" else "off"}",
+            )
+            val text = LinkReport.text(records, rows, System.currentTimeMillis(), ZoneId.systemDefault(), header)
+            val f = File(exportDir(), "go-ahead-link-report.txt").apply { writeText(text) }
+            main.post { share(listOf(f), "text/plain") }
         }
     }
 
@@ -1815,6 +2066,9 @@ class MainActivity : ComponentActivity() {
                 Text(stringResource(R.string.pendant_label, which), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
                 if (enabled.value) {
                     Text(stringResource(R.string.drops_this_week, status.value.dropsThisWeek), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                    TextButton(onClick = { openLinks() }, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.drops_detail), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                    }
                 }
                 TextButton(onClick = { confirmingForget.value = true }, contentPadding = PaddingValues(0.dp)) {
                     Text(stringResource(R.string.forget_pendant), style = MaterialTheme.typography.labelLarge, color = Palette.Error)

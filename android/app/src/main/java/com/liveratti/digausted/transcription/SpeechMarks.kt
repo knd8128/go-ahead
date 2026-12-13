@@ -88,8 +88,9 @@ class SpeechMarks(private val heard: Set<Long>, private val speech: List<Pair<Lo
 }
 
 /**
- * Hears each chunk as it is filed, on one background thread, while the phone does not
- * transcribe (with transcription on, the transcriber's own segments split conversations). A
+ * Hears each chunk as it is filed, on one background thread. Until 0.9.0 only while the phone
+ * did not transcribe; now always, because the audio still waiting for the transcriber needs its
+ * silences too, to end and go to Drive before its text. A
  * restart leaves a few chunks unheard; the next chunk of that day hears them too, from the
  * first one the day had heard. Only the newest day is heard. One fresh Silero per chunk: ≈ 2 MB loaded every 30 s, against a
  * gate whose state would otherwise leak across a hole in the audio.
@@ -100,7 +101,6 @@ object SpeechMarker {
 
     fun onChunk(context: Context) {
         val app = context.applicationContext
-        if (ChargingJob.transcribeHere(app)) return
         worker.execute { runCatching { catchUp(app) }.onFailure { Log.w(TAG, "speech marks failed", it) } }
     }
 

@@ -216,6 +216,7 @@ object DriveCopy {
                 transcribe = transcribe,
                 splitMs = split,
                 waitMs = wait,
+                early = ledger.pieces(day),
             )
         }
     }
@@ -225,14 +226,41 @@ object DriveCopy {
      * list (2026-12-06). Read from the ledger the copy writes after every file.
      */
     class Marks(private val ledger: DriveLedger?) {
+        private val pieces = mutableMapOf<String, List<Piece>>()
+
+        /**
+         * The name the copy gives the stretch `[startMs, endMs)`: the name its audio already has
+         * in Drive when it went up before its text (0.9.0), otherwise [fallback].
+         */
+        fun base(day: String, startMs: Long, endMs: Long, fallback: String): String {
+            val l = ledger ?: return fallback
+            val known = synchronized(pieces) { pieces.getOrPut(day) { l.pieces(day) } }
+            return known.firstOrNull { it.startMs < endMs && it.endMs > startMs }?.base ?: fallback
+        }
+
         fun uploaded(day: String, name: String): Boolean = ledger?.fileId("$day/$name") != null
         fun failed(day: String, name: String): Boolean = ledger?.hasFailed("$day/$name") == true
+        /** Drive's HTTP code for the last failed upload, 0 when no answer came (0.9.0). */
+        fun failureCode(day: String, name: String): Int = ledger?.failureCode("$day/$name") ?: 0
         /** When the file last reached Drive (0 if not, or not known), for Today's place line (0.8.0). */
         fun uploadedAt(day: String, name: String): Long = ledger?.uploadedAt("$day/$name") ?: 0L
     }
 
     fun marks(context: Context): Marks =
         Marks(if (state(context).on) ledger(context.applicationContext) else null)
+
+    /**
+     * The user asked, on a conversation's status map, to try its upload again (0.9.0): its red
+     * mark goes and a run starts as soon as the network the user allows is there.
+     */
+    fun retry(context: Context, day: String, names: List<String>) {
+        val app = context.applicationContext
+        if (!state(app).on) return
+        val ledger = ledger(app)
+        names.forEach { ledger.clearFailure("$day/$it") }
+        edit(app) { putBoolean("failed", false) }
+        DriveJob.soon(app)
+    }
 }
 
 /**
@@ -301,14 +329,15 @@ class DriveJob : JobService() {
         }
 
         /**
-         * A chunk reached the disk. With transcription on, the transcription run wakes the copy
-         * when it ends; with it off nothing else would (0.6.0 left the audio for the hourly job,
-         * which Samsung defers for hours), so the chunk asks for one run once its conversation
-         * can have settled. A pending run is never replaced: under continuous recording a run
-         * still happens every [SETTLE_DELAY_MS] instead of being pushed back by every chunk.
+         * A chunk reached the disk: it asks for one run once its conversation can have settled.
+         * Since 0.9.0 the audio goes up without waiting for its text, so this holds with
+         * transcription on too (before, only a finished transcription run woke the copy, and a
+         * long queue held the audio back). A pending run is never replaced: under continuous
+         * recording a run still happens every [settleDelayMs] instead of being pushed back by
+         * every chunk.
          */
         fun afterAudio(context: Context, id: Int = LATER_ID) {
-            if (!DriveCopy.state(context).on || ChargingJob.transcribeHere(context)) return
+            if (!DriveCopy.state(context).on) return
             val scheduler = context.getSystemService(JobScheduler::class.java)
             if (scheduler.getPendingJob(id) != null) return
             scheduler.schedule(

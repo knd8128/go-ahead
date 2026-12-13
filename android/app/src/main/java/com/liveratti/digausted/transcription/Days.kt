@@ -27,8 +27,10 @@ object Days {
         val split = ConversationOptions.splitMs(app)
         val ends = synchronized(store) { store.conversationEnds() }
         val chunks = synchronized(store) { store.chunks(day) }
-        // With transcription on, its segments split conversations; off, the speech gate's marks do.
-        val marks = if (ChargingJob.transcribeHere(app)) null else SpeechMarks.read(File(store.root, day))
+        // The transcriber's segments split what has text; the speech gate's marks split the audio
+        // still waiting for it, in either mode (0.9.0: with transcription on too, so the audio
+        // ends on silence and goes to Drive without waiting for the queue).
+        val marks = SpeechMarks.read(File(store.root, day))
         return DayRecord(
             day,
             chunks,

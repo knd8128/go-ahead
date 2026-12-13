@@ -157,3 +157,20 @@ id that a later chunk never replaces, so continuous recording still uploads ever
 that leaves audio still settling schedules one follow-up on the other id, because a job cannot
 reschedule its own id while it runs. The decision of this ADR is unchanged: the copy is still the
 user's own Drive, opt-in, from the phone.
+
+## Follow-up (2026-12-13, 0.9.0): the audio does not wait for its text
+
+A user with a one-minute upload wait saw conversations stay off Drive for hours because they sat in
+the transcription queue: with transcription on, a conversation was copied only once its text
+existed. Now the audio goes first. The speech gate (Silero, already bundled) hears every chunk in
+both modes, so the audio still waiting for the transcriber ends on silence like bridge-mode audio
+does; a finished stretch is uploaded as `.ogg` once it has waited the user's upload wait, and every
+chunk asks for a Drive run with transcription on too. The ledger keeps the stretch of the day each
+audio file holds (`s`, `e`), and when the text comes its `.txt` and `.srt` take the name the audio
+already has in Drive (`DrivePlan.names`), and the `.ogg` is replaced in place if its chunks changed,
+so no conversation is uploaded twice under two minutes. A stretch that continues a conversation
+already transcribed still waits for it, so a file is never split by the transcriber's progress.
+A failed upload now records Drive's HTTP code (0 = no answer), which the conversation's status map
+shows, and the user can clear the failure and ask for a run from there. The decision of this ADR
+is unchanged: the copy is still the user's own Drive, opt-in, from the phone; the link diagnosis
+added in the same release leaves the phone only as a file the user shares by hand.

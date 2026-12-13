@@ -13,9 +13,21 @@ import java.time.ZoneId
  * One file the copy wants in Drive: [name] inside the day folder [day]. [fingerprint] changes
  * when the content would change; [write] produces the content into a file.
  */
-class Planned(val day: String, val name: String, val mime: String, val fingerprint: String, val write: (File) -> Unit) {
+class Planned(
+    val day: String,
+    val name: String,
+    val mime: String,
+    val fingerprint: String,
+    /** For audio, the stretch of the day it holds (epoch ms), kept in the ledger so its name is found again (0.9.0). */
+    val startMs: Long = 0,
+    val endMs: Long = 0,
+    val write: (File) -> Unit,
+) {
     val key get() = "$day/$name"
 }
+
+/** An audio file already in Drive and the stretch of the day it holds (0.9.0). */
+data class Piece(val base: String, val startMs: Long, val endMs: Long)
 
 /**
  * What the copy puts in Drive (ADR 0001 follow-up): inside a «Go Ahead» folder, one folder per
@@ -64,18 +76,31 @@ object DrivePlan {
         transcribe: Boolean = true,
         splitMs: Long = Conversations.SILENCE_SPLIT_MS,
         waitMs: Long = SETTLE_MS,
+        early: List<Piece> = emptyList(),
     ): List<Planned> {
         val out = mutableListOf<Planned>()
         if (transcribe) {
             val sorted = conversations.sortedBy { it.startMs }
+            val names = names(sorted, early, zone)
             sorted.forEachIndexed { i, c ->
                 if (!settled(c, sorted.getOrNull(i + 1), waiting, nowMs, splitMs, waitMs)) return@forEachIndexed
-                val groups = audio(day, Export.baseName(c, zone), c.startMs, c.endMs, chunks, out) ?: return@forEachIndexed
-                val base = Export.baseName(c, zone)
+                val base = names[i]
+                val groups = audio(day, base, c.startMs, c.endMs, chunks, out) ?: return@forEachIndexed
                 val txt = Export.txt(c, zone)
                 val srt = Export.srt(listOf(c), Export.layout(groups))
                 out += Planned(day, "$base.txt", "text/plain", print(txt)) { it.writeText(txt) }
                 out += Planned(day, "$base.srt", "application/x-subrip", print(srt)) { it.writeText(srt) }
+            }
+            // The audio does not wait for its text (0.9.0): a finished stretch the transcriber has
+            // not reached goes up as it settles, and its text follows under the same name. A stretch
+            // that continues a conversation already transcribed waits for it, so no file is split.
+            val ws = waiting.sortedBy { it.startMs }
+            ws.forEachIndexed { i, w ->
+                if (sorted.any { w.startMs >= it.startMs && w.startMs - it.endMs < splitMs }) return@forEachIndexed
+                if (ws.getOrNull(i + 1) == null && nowMs - w.endMs < splitMs + waitMs) return@forEachIndexed
+                val base = early.firstOrNull { it.startMs < w.endMs && it.endMs > w.startMs }?.base
+                    ?: Export.baseName(w.startMs, zone)
+                audio(day, base, w.startMs, w.endMs, chunks, out)
             }
         } else {
             val pieces = (conversations.map { it.startMs to it.endMs } + waiting.map { it.startMs to it.endMs })
@@ -91,6 +116,24 @@ object DrivePlan {
         return out
     }
 
+    /**
+     * The name of each of [sorted]'s files: the name its audio already has in Drive when it went
+     * up before its text ([early], 0.9.0), otherwise the minute it started. Each piece in Drive
+     * names one conversation at most.
+     */
+    fun names(sorted: List<Conversation>, early: List<Piece>, zone: ZoneId): List<String> {
+        val taken = mutableSetOf<Piece>()
+        return sorted.map { c ->
+            val p = early.firstOrNull { it !in taken && it.startMs < c.endMs && it.endMs > c.startMs }
+            if (p != null) {
+                taken += p
+                p.base
+            } else {
+                Export.baseName(c, zone)
+            }
+        }
+    }
+
     /** One piece of audio as its own file, or null when no chunk of it is left on the phone. */
     private fun audio(
         day: String,
@@ -104,7 +147,7 @@ object DrivePlan {
         if (own.isEmpty()) return null
         val groups = Export.groups(listOf(startMs to endMs), chunks)
         val fingerprint = own.joinToString(",") { "${it.startedAtMs}+${it.durationMs}" }
-        out += Planned(day, "$base.ogg", "audio/ogg", fingerprint) { f ->
+        out += Planned(day, "$base.ogg", "audio/ogg", fingerprint, startMs, endMs) { f ->
             f.outputStream().buffered().use { Export.joinOgg(groups, it) }
         }
         return groups
@@ -141,11 +184,25 @@ class DriveLedger(private val file: File) {
     /** When [key] last reached Drive, or 0 for an upload made before 0.8.0 kept the time. */
     fun uploadedAt(key: String): Long = files.optJSONObject(key)?.optLong("at", 0L) ?: 0L
 
-    fun setFile(key: String, id: String, fingerprint: String, at: Long = System.currentTimeMillis()) {
-        files.put(key, JSONObject().put("id", id).put("fp", fingerprint).put("at", at))
+    fun setFile(key: String, id: String, fingerprint: String, at: Long = System.currentTimeMillis(), startMs: Long = 0, endMs: Long = 0) {
+        val o = JSONObject().put("id", id).put("fp", fingerprint).put("at", at)
+        if (endMs > startMs) o.put("s", startMs).put("e", endMs)
+        files.put(key, o)
         cleared(key)
         save()
     }
+
+    /** The audio files of [day] in Drive whose stretch is known (uploaded from 0.9.0 on). */
+    fun pieces(day: String): List<Piece> = files.keys().asSequence()
+        .filter { it.startsWith("$day/") && it.endsWith(".ogg") }
+        .mapNotNull { key ->
+            val o = files.optJSONObject(key) ?: return@mapNotNull null
+            val s = o.optLong("s", 0L)
+            val e = o.optLong("e", 0L)
+            if (e <= s) null else Piece(key.removePrefix("$day/").removeSuffix(".ogg"), s, e)
+        }
+        .sortedBy { it.startMs }
+        .toList()
 
     /** Forgets every file of [day] (its folder was deleted in Drive). */
     fun forgetDay(day: String, folderKey: String = day) {
@@ -166,13 +223,25 @@ class DriveLedger(private val file: File) {
 
     private val failures get() = json.optJSONObject("failed") ?: JSONObject().also { json.put("failed", it) }
 
-    /** A file whose last upload failed, so the day's list can show it in red (2026-12-06). */
-    fun failed(key: String, at: Long) {
-        failures.put(key, at)
+    /**
+     * A file whose last upload failed, so the day's list can show it in red (2026-12-06), and
+     * why: Drive's HTTP [code], or 0 when no answer came (no network, timeout) (0.9.0).
+     */
+    fun failed(key: String, at: Long, code: Int = 0) {
+        failures.put(key, JSONObject().put("at", at).put("code", code))
         save()
     }
 
     fun hasFailed(key: String): Boolean = failures.has(key)
+
+    /** Drive's answer to the last failed upload of [key]; 0 for no answer or a ledger before 0.9.0. */
+    fun failureCode(key: String): Int = failures.optJSONObject(key)?.optInt("code", 0) ?: 0
+
+    /** The user asked to try [key] again: its red mark goes until the next attempt says otherwise. */
+    fun clearFailure(key: String) {
+        cleared(key)
+        save()
+    }
 
     private fun cleared(key: String) {
         if (failures.has(key)) failures.remove(key)
@@ -297,10 +366,10 @@ class DriveSync(
             } else {
                 drive.create(p.name, folder, p.mime, f)
             }
-            ledger.setFile(p.key, id, p.fingerprint)
+            ledger.setFile(p.key, id, p.fingerprint, startMs = p.startMs, endMs = p.endMs)
         } catch (e: Exception) {
             // Said in the day's list as a red mark on this file, until an upload of it works.
-            if (!stop()) ledger.failed(p.key, System.currentTimeMillis())
+            if (!stop()) ledger.failed(p.key, System.currentTimeMillis(), (e as? DriveError)?.code ?: 0)
             throw e
         } finally {
             f.delete()
