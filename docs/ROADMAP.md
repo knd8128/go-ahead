@@ -90,6 +90,11 @@ next roadmap item that does not wait on a user was taken: the offline-storage sy
 - **Not released, not sent to the users** — nobody asked, and it is unverified on hardware. Next
   step: a real pendant on the test phone (it must not take the maintainer's pendant away from its
   daily use without asking). Status: proposed.
+- **First real-pendant run** (13:37–13:45) ✅ — ring firmware 3.0.21: ~82 min of offline audio in 8 min,
+  placed at the pendant's time, late-listed, decoding. Next: a run to the end with a time-spoken
+  oracle, the late pass and the Drive copy, then decide on default on. Status: proposed.
+- Finding, proposed: a direct connect to the pinned address can stall for minutes after another
+  phone releases the pendant while a scan finds it in seconds — fall back to a scan sooner. Not decided.
 - Idea, proposed: a «Traer ahora» button (the gate already supports a request) and the sync's
   numbers in the shared diagnosis file. Not decided.
 

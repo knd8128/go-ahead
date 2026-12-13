@@ -29,8 +29,20 @@ away, the late chunks transcribed and copied to Drive. Then a release, and wheth
 
 **Blocked** — Nothing.
 
+**First run against a real pendant (2026-12-13, 13:37–13:45)** — the maintainer's pendant (firmware
+3.0.21, ring) on the test Pixel over USB, the switch on, the other phone's Bluetooth off. The bridge
+read the revision, wrote the clock, picked the ring dialect and started at once. In 8 minutes it
+brought home 225 chunks — about 82 minutes of the previous evening's offline audio (17:21–18:47) at
+roughly 11× real time — while live audio kept being recorded beside it. A pulled chunk decodes as
+Opus at 24.16 s with speech-level audio; every synced chunk was in the day's `.late` list (227
+lines). Stopped by hand at the maintainer's 20-minute limit before the ring was empty: the rest stays
+on the pendant. Not seen yet: the late pass transcribing them, the Drive copy, the sync's end.
+Finding: with the pendant just released by the other phone, the direct connect to the pinned address
+never came up for minutes, while a fresh scan found it in 3 s — the reconnect path, not the sync.
+
 **Notes** — Not released and not sent to anyone. The emulator that was up at the start went
-offline during the first install and was rebooted for the smoke.
+offline during the first install and was rebooted for the smoke. On the test Pixel a botched copy
+emptied the pendant settings once (its link history only); they were rebuilt by hand.
 
 ## 2026-12-13 — 0.9.0: the fifth round's large asks
 

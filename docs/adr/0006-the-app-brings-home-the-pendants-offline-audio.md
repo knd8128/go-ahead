@@ -63,6 +63,13 @@ state machines tested with byte fixtures, and ran the ring dialect on a real pen
 - On files firmware the stamp is per file (up to 30 min), so offline audio is placed as early as it
   could have happened; firmware ≥ 3.0.21 stamps every record.
 
+## Verification
+
+- 2026-12-13: 80 engine tests (ported fixtures), `OfflineAudioTest`, `PendantLinkTest`'s wall.
+- 2026-12-13, 13:37–13:45, a real pendant (fw 3.0.21) on an Android phone: about 82 min of offline
+  audio brought home in 8 min at the pendant's time, late-listed, decoding; stopped by hand before the
+  ring was empty. The late pass, the Drive copy and a sync's end are still to be seen.
+
 ## How to revert
 
 Turn the switch off (nothing is written to the pendant again). In code: remove `OmiStorage.TIME` and
