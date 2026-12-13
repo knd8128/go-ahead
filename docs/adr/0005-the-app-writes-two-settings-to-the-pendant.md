@@ -62,3 +62,11 @@ one (nothing, close the conversation, mute, open the phone's voice assistant); i
 
 Empty `OmiSettings.WRITABLE` (the bridge then writes nothing but subscriptions) and put the old
 assertion back in `PendantLinkTest`. Users who set the LED to off should pick «Normal» first.
+
+## Follow-up (2026-12-13, 0.10.0): two more writes, only behind the offline-sync switch
+
+ADR 0006 lets `writeSetting` also write the pendant's clock (`19B10031`) and the storage control
+(`30295781`), and only while the user has «Traer lo que el collar guardó sin el celular» on
+(`OfflineSync.WRITABLE`). Still one door and one `writeCharacteristic(`; still no mic gain and no
+update door. `PendantLinkTest` holds the new wall.
+

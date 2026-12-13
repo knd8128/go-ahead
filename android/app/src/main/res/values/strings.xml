@@ -277,6 +277,14 @@
     <string name="vibrate_pendant">Vibrate the pendant on each action</string>
     <string name="vibrate_phone">Vibrate the phone too</string>
     <string name="vibrate_note">One short buzz: a single tap. Two: the conversation closed. One long: muted. Three: recording again.</string>
+    <string name="offline_sync">Bring home what the pendant kept without the phone</string>
+    <string name="offline_sync_note">When the pendant connects again, it hands over the audio it recorded while the phone was away. It takes about as long as the time it was away.</string>
+    <string name="offline_running">Bringing home what the pendant kept: %1$d %%</string>
+    <string name="offline_done">Last brought home: %1$s of audio, at %2$s</string>
+    <string name="offline_nothing">The pendant had nothing kept (checked at %1$s)</string>
+    <string name="offline_interrupted">Interrupted; it continues on the next connection</string>
+    <string name="offline_unreadable">This pendant keeps its audio in a way the app cannot read; it stays on the pendant</string>
+    <string name="offline_full">The phone is almost out of space; what the pendant kept stays on it</string>
     <string name="single_tap">Single tap</string>
     <string name="tap_nothing">Nothing</string>
     <string name="tap_end">Close conversation</string>

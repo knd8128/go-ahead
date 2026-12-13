@@ -17,6 +17,10 @@ data class Segment(val startMs: Long, val endMs: Long, val text: String)
  * - `<yyyy-MM-dd>.cursor`: epoch ms up to which that day's audio has been listened to, written
  *   when a stretch of audio held no speech. The day's real cursor is the later of this and the
  *   end of its last segment, so a segment and its cursor are never two writes that can disagree.
+ * - `<yyyy-MM-dd>.late`: the start (epoch ms) of each chunk that arrived late — audio the
+ *   pendant kept while no phone was near, brought home by the offline sync (ADR 0006) — one per
+ *   line, until the transcriber has heard it. Such a chunk may land behind the cursor, which
+ *   only moves forward, so it is heard on its own and never by the cursor's pass.
  *
  * Conversations are not stored: they are read from the segments ([Conversations]).
  */
@@ -78,12 +82,58 @@ class TranscriptStore(val root: File) {
         cursors[day] = toMs
     }
 
+    /** Each day's late chunks once read. */
+    private val lates = HashMap<String, MutableSet<Long>>()
+
+    /**
+     * The chunks of [day] that arrived late and still wait for the transcriber, by start. Written
+     * BEFORE the chunk itself is filed, so no pass of the cursor can hear it first.
+     */
+    @Synchronized
+    fun late(day: String): Set<Long> = lates.getOrPut(day) { readLate(day) }.toSet()
+
+    @Synchronized
+    fun addLate(day: String, startMs: Long) {
+        val set = lates.getOrPut(day) { readLate(day) }
+        if (!set.add(startMs)) return
+        FileOutputStream(File(root, "$day.late"), true).use { out ->
+            out.write("$startMs\n".toByteArray())
+            out.fd.sync()
+        }
+    }
+
+    /** The transcriber has heard these late chunks (or they are gone): they stop being late. */
+    @Synchronized
+    fun doneLate(day: String, starts: Collection<Long>) {
+        val set = lates.getOrPut(day) { readLate(day) }
+        if (!set.removeAll(starts.toSet())) return
+        val file = File(root, "$day.late")
+        if (set.isEmpty()) {
+            file.delete()
+            return
+        }
+        val tmp = File(root, ".$day.late.tmp")
+        FileOutputStream(tmp).use { out ->
+            out.write(set.sorted().joinToString("") { "$it\n" }.toByteArray())
+            out.fd.sync()
+        }
+        tmp.renameTo(file)
+    }
+
+    private fun readLate(day: String): MutableSet<Long> = try {
+        File(root, "$day.late").readLines().mapNotNull { it.trim().toLongOrNull() }.toMutableSet()
+    } catch (_: Exception) {
+        mutableSetOf()
+    }
+
     /** Deletes one day's transcript, only because the user asked for that day to go. */
     @Synchronized
     fun deleteDay(day: String) {
         File(root, "$day.jsonl").delete()
         File(root, "$day.cursor").delete()
+        File(root, "$day.late").delete()
         cursors.remove(day)
+        lates.remove(day)
     }
 
     /** Days that have any transcript at all, newest first. */

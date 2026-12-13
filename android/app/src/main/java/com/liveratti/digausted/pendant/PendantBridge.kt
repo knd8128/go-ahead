@@ -38,8 +38,10 @@ private const val TAG = "digausted.pendant"
  *
  * ⚠️⚠️ **It writes to the pendant only its own subscriptions (CCCD descriptors)
  * and the two settings the user sets by hand: the LED's brightness and a buzz of
- * the haptic motor** ([OmiSettings.WRITABLE], ADR 0005). No clock, no mic gain,
- * and **no OTA, DFU or update door of any kind**; `PendantLinkTest` walls the source.
+ * the haptic motor** ([OmiSettings.WRITABLE], ADR 0005) — plus, only while the user
+ * has the offline sync on, the clock and the storage commands ([OfflineSync.WRITABLE],
+ * ADR 0006). No mic gain, and **no OTA, DFU or update door of any kind**;
+ * `PendantLinkTest` walls the source.
  *
  * When the pendant stops answering — a lost GATT callback, a discovery that
  * never returns, an audio subscription nobody confirmed — [DiscoveryWatchdog]
@@ -47,10 +49,9 @@ private const val TAG = "digausted.pendant"
  * connection that never came up is a FAILED record with a backoff
  * ([ReconnectPolicy]), never a «caída».
  *
- * ⚠️ Not built yet, and said here so nobody assumes it: the pendant's offline
- * storage sync (the audio it keeps while no phone is near; the vendor firmware
- * source documents it). Until it exists, what
- * the pendant hears out of range stays on the pendant.
+ * The pendant's offline storage (the audio it keeps while no phone is near) is
+ * brought home by [OfflineSync] when the user turns it on; off, what the pendant
+ * hears out of range stays on the pendant.
  *
  * Threading: every GATT callback hops onto [handler]; all state lives there.
  */
@@ -92,6 +93,8 @@ class PendantBridge(
         val charging: Boolean? = null,
         /** A pause by schedule in force (2026-12-06): when it ends, epoch ms. */
         val scheduledUntil: Long? = null,
+        /** The offline sync's last word (ADR 0006); null when it never ran in this process. */
+        val offline: OfflineView? = null,
     )
 
     private val app = context.applicationContext
@@ -132,6 +135,24 @@ class PendantBridge(
     /** The audio subscription last written (on/off), so its confirmation can be read. */
     private var audioWant: Boolean? = null
     private var retryViaScan = false
+
+    private var storageControl: BluetoothGattCharacteristic? = null
+    /** Lazy: [com.liveratti.digausted.transcription.TranscriptionHost] reaches back into the host that builds this bridge. */
+    private val offline by lazy {
+        OfflineSync(
+            app,
+            store,
+            com.liveratti.digausted.transcription.TranscriptionHost.of(app).transcripts,
+            send = { bytes -> storageControl?.let { writeSetting(it, bytes) } },
+            onView = { view -> publish(status.copy(offline = view)) },
+        )
+    }
+    private val offlineTick = object : Runnable {
+        override fun run() {
+            offline.tick(silenced(System.currentTimeMillis()))
+            if (offline.active) handler.postDelayed(this, OfflineSync.TICK_MS)
+        }
+    }
 
     private val retry = Runnable { connectOrScan(viaScan = retryViaScan) }
     private val readinessCheck = Runnable { checkReadiness() }
@@ -315,6 +336,7 @@ class PendantBridge(
                     // ⚠️ A failed READ is not a refused codec: nothing is claimed, and
                     // the watchdog asks again.
                     Log.i(TAG, "read ${c.uuid} failed: GATT $gattStatus")
+                    if (c.uuid == OfflineSync.FIRMWARE_REVISION) offline.firmware(null)
                 }
             }
         }
@@ -324,6 +346,10 @@ class PendantBridge(
                 if (g !== gatt) return@post
                 ops.done("write:${c.uuid}")
                 if (gattStatus != BluetoothGatt.GATT_SUCCESS) Log.i(TAG, "write ${c.uuid} failed: GATT $gattStatus")
+                if (c.uuid == OmiStorage.TIME_WRITE && gattStatus == BluetoothGatt.GATT_SUCCESS) {
+                    offline.clockWritten()
+                    kickOffline()
+                }
             }
         }
 
@@ -338,6 +364,10 @@ class PendantBridge(
                     if (gattStatus != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "audio subscription failed: GATT $gattStatus")
                     publish(status)
                 }
+                if (uuid == OmiStorage.CONTROL && gattStatus == BluetoothGatt.GATT_SUCCESS) {
+                    offline.controlSubscribed()
+                    kickOffline()
+                }
             }
         }
 
@@ -351,6 +381,10 @@ class PendantBridge(
                     Omi.BATTERY_LEVEL -> bytes.firstOrNull()?.let { publish(status.copy(battery = it.toInt() and 0xFF)) }
                     OmiButton.EVENT -> onButton(bytes)
                     OmiSettings.CHARGING -> publish(status.copy(charging = OmiSettings.charging(bytes)))
+                    OmiStorage.CONTROL -> {
+                        offline.handle(bytes)
+                        kickOffline()
+                    }
                 }
             }
         }
@@ -474,6 +508,9 @@ class PendantBridge(
     }
 
     private fun clearLink() {
+        offline.linkDropped()
+        handler.removeCallbacks(offlineTick)
+        storageControl = null
         gatt = null
         audio = null
         led = null
@@ -516,6 +553,27 @@ class PendantBridge(
         }
         haptic = g.getService(OmiSettings.HAPTIC_SERVICE)?.getCharacteristic(OmiSettings.HAPTIC)
         writeLed()
+        if (settings.offlineSync) prepareOffline(g)
+    }
+
+    /**
+     * ADR 0006, only with the user's switch on: read the firmware revision (it picks the dialect),
+     * set the pendant's clock (its storage records nothing without one) and subscribe to the
+     * storage control. The run starts once all three answered and the audio is not paused.
+     */
+    private fun prepareOffline(g: BluetoothGatt) {
+        val revision = g.getService(OfflineSync.DEVICE_INFO)?.getCharacteristic(OfflineSync.FIRMWARE_REVISION)
+        if (revision != null) ops.enqueue("read:${revision.uuid}") { g.readCharacteristic(revision) } else offline.firmware(null)
+        g.getService(OmiStorage.TIME_SERVICE)?.getCharacteristic(OmiStorage.TIME_WRITE)?.let {
+            writeSetting(it, OmiStorage.timeSyncValue(System.currentTimeMillis() / 1000.0))
+        }
+        storageControl = g.getService(OmiStorage.SERVICE)?.getCharacteristic(OmiStorage.CONTROL)
+        storageControl?.let { subscribe(g, it, true) }
+    }
+
+    private fun kickOffline() {
+        handler.removeCallbacks(offlineTick)
+        handler.post(offlineTick)
     }
 
     // -- the two settings the user writes by hand (ADR 0005) ---------------------------------
@@ -539,9 +597,12 @@ class PendantBridge(
         }
     }
 
-    /** ⚠️ The ONE door for a characteristic write, and only to [OmiSettings.WRITABLE]. */
+    /**
+     * ⚠️ The ONE door for a characteristic write: only to [OmiSettings.WRITABLE], and to
+     * [OfflineSync.WRITABLE] only while the user has the offline sync on.
+     */
     private fun writeSetting(c: BluetoothGattCharacteristic, value: ByteArray) {
-        if (c.uuid !in OmiSettings.WRITABLE) return
+        if (c.uuid !in OmiSettings.WRITABLE && !(settings.offlineSync && c.uuid in OfflineSync.WRITABLE)) return
         val g = gatt ?: return
         ops.enqueue("write:${c.uuid}") {
             g.writeCharacteristic(c, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS
@@ -550,6 +611,10 @@ class PendantBridge(
 
     private fun onRead(c: BluetoothGattCharacteristic, value: ByteArray?) {
         when (c.uuid) {
+            OfflineSync.FIRMWARE_REVISION -> {
+                offline.firmware(value?.toString(Charsets.UTF_8))
+                kickOffline()
+            }
             Omi.CODEC -> when (val verdict = CodecVerdict.of(value)) {
                 CodecVerdict.Accepted -> {
                     codecAccepted = true
@@ -642,6 +707,7 @@ class PendantBridge(
             onResumedByCap()
         }
         checkSchedule(now)
+        if (settings.offlineSync && status.link == Link.CONNECTED) kickOffline()
         publish(status)
     }
 
@@ -709,6 +775,7 @@ class PendantBridge(
         val g = gatt
         val c = audio
         if (g != null && c != null) subscribe(g, c, false)
+        if (settings.offlineSync) kickOffline() // nothing is read from the pendant during a pause
         publish(status)
     }
 

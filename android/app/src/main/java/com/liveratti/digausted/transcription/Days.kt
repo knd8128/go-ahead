@@ -35,7 +35,7 @@ object Days {
             day,
             chunks,
             Conversations.of(transcripts.segments(day), ends, split),
-            Conversations.untranscribed(chunks.map { it.startedAtMs to it.durationMs }, transcripts.cursor(day), ends, split, marks),
+            Conversations.untranscribed(chunks.map { it.startedAtMs to it.durationMs }, transcripts.cursor(day), ends, split, marks, transcripts.late(day)),
         )
     }
 }

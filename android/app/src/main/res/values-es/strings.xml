@@ -256,6 +256,14 @@
     <string name="vibrate_pendant">Vibrar el collar en cada acción</string>
     <string name="vibrate_phone">Vibrar también el celular</string>
     <string name="vibrate_note">Una vibración corta: un toque. Dos: se cerró la conversación. Una larga: silenciado. Tres: vuelve a grabar.</string>
+    <string name="offline_sync">Traer lo que el collar guardó sin el celular</string>
+    <string name="offline_sync_note">Cuando el collar se vuelve a conectar, entrega el audio que grabó mientras el celular no estaba cerca. Tarda más o menos lo mismo que el tiempo que estuvo lejos.</string>
+    <string name="offline_running">Trayendo lo que guardó el collar: %1$d %%</string>
+    <string name="offline_done">Lo último que trajo: %1$s de audio, a las %2$s</string>
+    <string name="offline_nothing">El collar no tenía nada guardado (revisado a las %1$s)</string>
+    <string name="offline_interrupted">Se interrumpió; sigue en la próxima conexión</string>
+    <string name="offline_unreadable">Este collar guarda el audio de una forma que la app no puede leer; se queda en el collar</string>
+    <string name="offline_full">Al celular casi no le queda espacio; lo que guardó el collar se queda en el collar</string>
     <string name="single_tap">Un toque</string>
     <string name="tap_nothing">Nada</string>
     <string name="tap_end">Cerrar conversación</string>

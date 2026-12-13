@@ -93,6 +93,7 @@ import com.liveratti.digausted.pendant.LinkLedger
 import com.liveratti.digausted.pendant.LinkReport
 import com.liveratti.digausted.pendant.Mute
 import com.liveratti.digausted.pendant.Omi
+import com.liveratti.digausted.pendant.OfflineView
 import com.liveratti.digausted.pendant.PendantBridge
 import com.liveratti.digausted.pendant.PendantHost
 import com.liveratti.digausted.pendant.PendantService
@@ -199,6 +200,7 @@ class MainActivity : ComponentActivity() {
     private val pauseWindows = mutableStateOf(listOf<TimeWindow>())
     private val ledLevel = mutableIntStateOf(-1)
     private val vibratePendant = mutableStateOf(false)
+    private val offlineSync = mutableStateOf(false)
     private val vibratePhone = mutableStateOf(false)
     private val singleTap = mutableStateOf(SingleTap.NOTHING)
     private val canOverlay = mutableStateOf(true)
@@ -828,6 +830,7 @@ class MainActivity : ComponentActivity() {
         cap.value = host.settings.muteCapMinutes
         ledLevel.intValue = host.settings.ledLevel
         vibratePendant.value = host.settings.vibratePendant
+        offlineSync.value = host.settings.offlineSync
         vibratePhone.value = host.settings.vibratePhone
         singleTap.value = host.settings.singleTap
         tapAppLabel.value = host.settings.tapPackage?.let { appLabel(it) }
@@ -2114,6 +2117,26 @@ class MainActivity : ComponentActivity() {
             }
             if (vibratePendant.value || vibratePhone.value) {
                 Text(stringResource(R.string.vibrate_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+            }
+            HorizontalDivider(color = Palette.Track)
+            // ADR 0006: off unless the user turns it on; it takes effect on the next connection.
+            SwitchRow(stringResource(R.string.offline_sync), offlineSync.value) {
+                host.settings.offlineSync = it
+                offlineSync.value = it
+            }
+            if (offlineSync.value) {
+                Text(stringResource(R.string.offline_sync_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                status.value.offline?.let { v ->
+                    val line = when (v.state) {
+                        OfflineView.State.RUNNING -> stringResource(R.string.offline_running, v.percent)
+                        OfflineView.State.DONE -> stringResource(R.string.offline_done, duration(Math.round(v.seconds * 1000)), clock(v.atMs))
+                        OfflineView.State.NOTHING -> stringResource(R.string.offline_nothing, clock(v.atMs))
+                        OfflineView.State.INTERRUPTED -> stringResource(R.string.offline_interrupted)
+                        OfflineView.State.UNREADABLE -> stringResource(R.string.offline_unreadable)
+                        OfflineView.State.FULL -> stringResource(R.string.offline_full)
+                    }
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = Palette.Ink)
+                }
             }
             HorizontalDivider(color = Palette.Track)
             Text(stringResource(R.string.single_tap), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)

@@ -44,4 +44,6 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
   `RecordingTest`, `TranscriptionTest`, `ExportPartsTest`, `WindowsTest`, `StorageTest`,
   `ThemeTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
 
-Not built yet: the pendant's offline-storage sync. ⚠️ On firmware < 3.0.21 command `0x12` DELETES a file.
+The pendant's offline-storage sync (ADR 0006) runs only with the user's switch on: `pendant/OfflineSync.kt`
+drives the pure engines in `OmiStorage.kt` (ring, firmware ≥ 3.0.21) and `OmiFileStorage.kt` (files, older).
+⚠️ On firmware < 3.0.21 command `0x12` DELETES a file; the files engine never sends it.

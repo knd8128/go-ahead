@@ -145,3 +145,15 @@ has been transcribed, so nothing is lost and nothing is transcribed twice.
 - **The screen reads one day at a time** (`Days.read`): today, the day shown and the days opened; the
   search tab builds its index only when opened. Before, every status tick (1 s) listed every chunk of
   every day on the main thread and every 10 s re-read every day's text.
+
+## Follow-up (2026-12-13, 0.10.0): late chunks, instead of moving the cursor back
+
+The Consequences above said the offline sync would move a day's cursor back. It does not: the cursor
+is the later of its file and the last segment's end, so it cannot move back, and if it could, the
+cursor's pass would hear audio that already has text again. Instead each chunk the sync brings home
+is listed in `<day>.late` before it is filed (ADR 0006). `Transcriber.day` first runs the cursor's
+pass over everything not late (a late chunk at or after the cursor stops being late and is heard in
+order), then a late pass that hears each run of late chunks whole and only appends segments; the
+list empties as they are heard. `Conversations.untranscribed`, `pendingMs`, the status map and the
+Drive copy count late chunks as waiting wherever they fall. `OfflineAudioTest`.
+

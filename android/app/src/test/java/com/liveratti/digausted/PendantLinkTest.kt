@@ -196,15 +196,25 @@ class PendantLinkTest {
     }
 
     @Test
-    fun `the bridge writes to the pendant only its subscriptions, the LED and the buzz`() {
+    fun `the bridge writes to the pendant only its subscriptions, the LED, the buzz and, with the switch on, the sync`() {
         // ADR 0005 (2026-12-06): one door for a characteristic write, and it refuses any
-        // characteristic outside OmiSettings.WRITABLE. No clock, no mic gain, no firmware.
+        // characteristic outside OmiSettings.WRITABLE. ADR 0006 (2026-12-13): the clock and the
+        // storage control get through that door only while the user has the offline sync on.
+        // Never the mic gain, never firmware.
         assertEquals(1, Regex("""writeCharacteristic\(""").findAll(pendantSources).count())
-        assertTrue(pendantSources.contains("if (c.uuid !in OmiSettings.WRITABLE) return"))
+        assertTrue(
+            pendantSources.contains(
+                "if (c.uuid !in OmiSettings.WRITABLE && !(settings.offlineSync && c.uuid in OfflineSync.WRITABLE)) return",
+            ),
+        )
+        assertTrue(pendantSources.contains("val WRITABLE: Set<UUID> = setOf(OmiStorage.TIME_WRITE, OmiStorage.CONTROL)"))
         assertTrue(pendantSources.contains("writeDescriptor("))
-        for (word in listOf("19B10012", "19B10031", "MIC_GAIN", "TIME_SYNC")) {
+        for (word in listOf("19B10012", "MIC_GAIN")) {
             assertFalse("the bridge mentions $word", pendantSources.contains(word))
         }
+        // The clock is written in one place, behind the user's switch.
+        assertEquals(1, Regex("""timeSyncValue\(System""").findAll(pendantSources).count())
+        assertTrue(pendantSources.contains("if (settings.offlineSync) prepareOffline(g)"))
     }
 
     @Test

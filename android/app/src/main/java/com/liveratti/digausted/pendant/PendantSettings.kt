@@ -61,6 +61,15 @@ class PendantSettings(context: Context) {
         get() = prefs.getString(KEY_TAP_PACKAGE, null)
         set(value) { prefs.edit().putString(KEY_TAP_PACKAGE, value).apply() }
 
+    /**
+     * «Traer lo que el collar guardó»: set the pendant's clock on every connect (its offline
+     * storage records nothing without one) and bring home what it kept while no phone was near
+     * (ADR 0006). Off unless the user turns it on.
+     */
+    var offlineSync: Boolean
+        get() = prefs.getBoolean(KEY_OFFLINE_SYNC, false)
+        set(value) { prefs.edit().putBoolean(KEY_OFFLINE_SYNC, value).apply() }
+
     fun loadLinks(): LinkLedger = LinkLedger.fromJson(prefs.getString(KEY_LINKS, null))
     fun saveLinks(ledger: LinkLedger) { prefs.edit().putString(KEY_LINKS, ledger.toJson()).apply() }
     fun loadMute(): Mute = Mute.fromJson(prefs.getString(KEY_MUTE, null))
@@ -87,6 +96,7 @@ class PendantSettings(context: Context) {
         private const val KEY_VIBRATE_PHONE = "vibratePhone"
         private const val KEY_SINGLE_TAP = "singleTap"
         private const val KEY_TAP_PACKAGE = "tapPackage"
+        private const val KEY_OFFLINE_SYNC = "offlineSync"
         const val LED_UNTOUCHED = -1
     }
 }

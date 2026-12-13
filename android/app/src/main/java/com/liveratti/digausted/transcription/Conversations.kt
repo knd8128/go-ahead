@@ -56,6 +56,9 @@ object Conversations {
      * chunk the speech gate has heard, only its stretches of speech count, padded by
      * [SPEECH_PAD_MS], and a chunk with no speech at all adds nothing. A chunk the gate has not
      * heard yet counts whole, as it always did, so nothing is dropped while the gate catches up.
+     *
+     * A chunk whose start is in [late] (ADR 0006: brought home by the offline sync) waits for the
+     * transcriber wherever it falls, even behind the cursor.
      */
     fun untranscribed(
         chunks: List<Pair<Long, Long>>,
@@ -63,19 +66,21 @@ object Conversations {
         ends: List<Long>,
         splitMs: Long = SILENCE_SPLIT_MS,
         marks: SpeechMarks? = null,
+        late: Set<Long> = emptySet(),
     ): List<Untranscribed> {
         val out = mutableListOf<Untranscribed>()
         for ((start, length) in chunks.sortedBy { it.first }) {
             val end = start + length
-            if (end <= cursorMs) continue
+            val floor = if (start in late) 0L else cursorMs
+            if (end <= floor) continue
             val heard = if (marks != null && marks.knows(start)) {
                 marks.within(start, end).map { (a, b) -> maxOf(start, a - SPEECH_PAD_MS) to minOf(end, b + SPEECH_PAD_MS) }
             } else {
                 listOf(start to end)
             }
             for ((a, b) in heard) {
-                if (b <= cursorMs) continue
-                val from = maxOf(a, cursorMs)
+                if (b <= floor) continue
+                val from = maxOf(a, floor)
                 val prev = out.lastOrNull()
                 val split = prev == null || from - prev.endMs >= splitMs || ends.any { it >= prev.startMs && it < from }
                 if (split) out += Untranscribed(from, b) else out[out.lastIndex] = prev.copy(endMs = maxOf(prev.endMs, b))

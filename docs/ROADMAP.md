@@ -5,6 +5,9 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-13)
 
+00. 0.10.0 (2026-12-13, built, not released): the pendant's offline-storage sync behind a switch that
+   ships off (ADR 0006). Next: run it against a real pendant on an Android phone before telling the
+   users about it or releasing it; then decide whether it ships on.
 0. 0.9.0 (2026-12-13, released and sent to both users): the fifth round's large asks — Drive without waiting for transcription, the
    status map with retry, the connection diagnosis. Next: the users' diagnosis file to explain the
    drops and the 1-minute blocks, and Silero's battery cost now that it runs in both modes.
@@ -43,7 +46,7 @@ pendant's own counters do not explain, including what it stored offline.
 - Port the earlier Android bridge, drop everything that uploads ✅ (2026-11-30, `android/`, 56 JVM tests, emulator smoke)
 - Local record as Ogg Opus chunks, never evicted (ADR 0003) ✅ (2026-11-30)
 - First run with a real pendant on an Android phone ✅ (2026-11-30, on a user's phone: connected, recording and transcribing; the gap check of the acceptance is still open)
-- Offline-storage sync 📐 (⚠️ `0x12` deletes on firmware < 3.0.21)
+- Offline-storage sync 🚧 (2026-12-13, 0.10.0, ADR 0006): built behind a switch that ships off, 80 engine tests ported from the earlier client, emulator smoke; never run against a real pendant on Android (⚠️ `0x12` deletes on firmware < 3.0.21; the files engine never sends it)
 
 ### Phase 2 — Transcription and export 🚧
 **Acceptance:** «Transcribir ahora» on a 1 h conversation finishes on the phone with the screen
@@ -72,6 +75,23 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-13 — The pendant's offline-storage sync (0.9.0 → 0.10.0)
+
+Abraham asked to advance the pending development work. No user had written since 0.9.0, so the
+next roadmap item that does not wait on a user was taken: the offline-storage sync (Phase 1).
+- **Built behind a switch, off by default** ✅ — «Traer lo que el collar guardó sin el celular» in
+  Settings → pendant. With it on: the clock is written on every connect, then one sync per link in
+  the dialect the firmware revision picks (unknown → files, the safe one). Decided (Claude): off by
+  default until it runs against a real pendant on Android, because the ring frees what it sends.
+  Status: done (code) / proposed (turning it on by default).
+- **Late chunks instead of moving the cursor back** ✅ — ADR 0004 follow-up. Status: done.
+- **No place for offline audio** — the phone was not there. Status: agreed.
+- **Not released, not sent to the users** — nobody asked, and it is unverified on hardware. Next
+  step: a real pendant on the test phone (it must not take the maintainer's pendant away from its
+  daily use without asking). Status: proposed.
+- Idea, proposed: a «Traer ahora» button (the gate already supports a request) and the sync's
+  numbers in the shared diagnosis file. Not decided.
 
 ### 2026-12-13 — The fifth round's large asks (0.8.0 → 0.9.0)
 

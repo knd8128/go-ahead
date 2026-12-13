@@ -59,9 +59,14 @@ class Transcriber(
 
     fun pendingMs(day: String): Long {
         val cursor = transcripts.cursor(day)
+        val late = transcripts.late(day)
         return synchronized(audio) { audio.chunks(day) }.sumOf { c ->
             val end = c.startedAtMs + c.durationMs
-            if (end <= cursor) 0L else end - maxOf(cursor, c.startedAtMs)
+            when {
+                c.startedAtMs in late -> c.durationMs
+                end <= cursor -> 0L
+                else -> end - maxOf(cursor, c.startedAtMs)
+            }
         }
     }
 
@@ -87,8 +92,51 @@ class Transcriber(
     /** One day, oldest audio first. False if stopped. */
     fun day(day: String, stop: () -> Boolean, progress: (Long) -> Unit = {}): Boolean {
         val startCursor = transcripts.cursor(day)
-        val chunks = synchronized(audio) { audio.chunks(day) }.filter { it.startedAtMs + it.durationMs > startCursor }
-        val runs = runs(chunks)
+        val all = synchronized(audio) { audio.chunks(day) }
+        // A late chunk (ADR 0006) at or after the cursor is not behind anything: the cursor's own
+        // pass hears it in order, so it stops being late. One still behind the cursor is heard
+        // on its own, after the cursor's pass, so it never moves the cursor over audio not heard.
+        val late = transcripts.late(day)
+        val listed = all.mapTo(HashSet()) { it.startedAtMs }
+        val ahead = late.filter { it >= startCursor && it in listed }
+        if (ahead.isNotEmpty()) transcripts.doneLate(day, ahead)
+        val behind = late - ahead.toSet()
+        val chunks = all.filter { it.startedAtMs !in behind && it.startedAtMs + it.durationMs > startCursor }
+        if (!cursorPass(day, runs(chunks), stop, progress)) return false
+        return latePass(day, all.filter { it.startedAtMs in behind }, stop)
+    }
+
+    /**
+     * The late chunks behind the cursor, run by run, each heard whole from its own start. The
+     * cursor already passed them, so [TranscriptStore.advance] is a no-op here and a segment
+     * only lands in the log.
+     */
+    private fun latePass(day: String, late: List<AudioStore.Stored>, stop: () -> Boolean): Boolean {
+        for (run in runs(late)) {
+            val gate = newGate()
+            try {
+                val base = run.first().startedAtMs
+                for (chunk in run) {
+                    if (stop()) return false
+                    gate.accept(pcm.pcm16k(chunk.file))
+                    drain(day, gate, base, stop) ?: return false
+                }
+                gate.flush()
+                drain(day, gate, base, stop) ?: return false
+            } finally {
+                gate.release()
+            }
+            transcripts.doneLate(day, run.map { it.startedAtMs })
+        }
+        return true
+    }
+
+    private fun cursorPass(
+        day: String,
+        runs: List<List<AudioStore.Stored>>,
+        stop: () -> Boolean,
+        progress: (Long) -> Unit,
+    ): Boolean {
         var listened = 0L
         for ((i, run) in runs.withIndex()) {
             val last = i == runs.lastIndex

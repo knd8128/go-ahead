@@ -3,6 +3,35 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-13 — 0.10.0: the pendant's offline-storage sync, behind a switch
+
+**Done** — Abraham asked to advance the pending development work; no user had written since 0.9.0,
+so the offline-storage sync (Phase 1) was built as 0.10.0 (code 12):
+- `pendant/OmiStorage.kt` (ring dialect, firmware ≥ 3.0.21), `pendant/OmiFileStorage.kt` (files
+  dialect) and `pendant/PendantSyncGate.kt`: pure Kotlin ports of an earlier client's engines, with
+  all of its byte-fixture tests (`PendantStorageTest` 45, `PendantFileSyncTest` 35).
+- `pendant/OfflineSync.kt`: picks the dialect from the firmware revision (DIS `0x2A26`), waits for
+  the clock write and the control subscription, holds during a pause and resumes after it, files
+  what comes home as ordinary chunks at the pendant's time, late-listed first.
+- `PendantBridge`: with the switch on, reads the revision, writes the clock, subscribes to the
+  storage control, forwards its notifications, ticks the engine each second while it runs.
+  `writeSetting` lets the two new characteristics through only with the switch on.
+- `TranscriptStore` `.late`, `Transcriber` late pass, `Conversations.untranscribed(late)`: ADR 0004
+  follow-up; `OfflineAudioTest`.
+- Settings → pendant: the switch, its note and the sync's last word (es-MX and English).
+226 JVM tests, 0 failures. Emulator (Medium_Phone_API_36.1, es-MX): installed 0.10.0, Today and
+Settings render, the switch persists; restored to off and the AVD shut down.
+
+**Decided** — Off by default until it has run against a real pendant on Android; ADR 0006.
+
+**Pending** — A real pendant on the test phone: the clock write, a ring sync after a few minutes
+away, the late chunks transcribed and copied to Drive. Then a release, and whether to tell the users.
+
+**Blocked** — Nothing.
+
+**Notes** — Not released and not sent to anyone. The emulator that was up at the start went
+offline during the first install and was rebooted for the smoke.
+
 ## 2026-12-13 — 0.9.0: the fifth round's large asks
 
 **Done** — Abraham asked to advance what the user asked for and send a version to both users at the end.
