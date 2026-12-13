@@ -110,6 +110,7 @@ import com.liveratti.digausted.transcription.Untranscribed
 import com.liveratti.digausted.recording.Mic
 import com.liveratti.digausted.recording.MicRecorder
 import com.liveratti.digausted.recording.MicService
+import com.liveratti.digausted.recording.PlaceRules
 import com.liveratti.digausted.recording.Places
 import com.liveratti.digausted.recording.Purge
 import com.liveratti.digausted.transcription.TimeWindow
@@ -248,6 +249,8 @@ class MainActivity : ComponentActivity() {
     private val savePlaces = mutableStateOf(false)
     private val placesMessage = mutableStateOf<String?>(null)
     private val placesStatus = mutableStateOf<Places.Status?>(null)
+    private val placesEvery = mutableIntStateOf(Places.DEFAULT_EVERY_MINUTES)
+    private val placesMode = mutableStateOf(Places.DEFAULT_MODE)
 
     /** Whether this phone transcribes at all, or only keeps and copies the audio (2026-12-02). */
     private val transcribeHere = mutableStateOf(true)
@@ -722,6 +725,8 @@ class MainActivity : ComponentActivity() {
     private fun readPlaces() {
         savePlaces.value = Places.asked(this)
         placesStatus.value = Places.of(this).status()
+        placesEvery.intValue = Places.everyMinutes(this)
+        placesMode.value = Places.mode(this)
         keepAwake.value = ignoringBattery()
     }
 
@@ -2026,6 +2031,35 @@ class MainActivity : ComponentActivity() {
                 TextButton(onClick = { testPlace() }, contentPadding = PaddingValues(0.dp)) {
                     Text(stringResource(R.string.places_test), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
                 }
+                // How often and how hard the phone is asked (2026-12-13).
+                HorizontalDivider(color = Palette.Track)
+                Text(stringResource(R.string.places_every_label), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+                MinuteChips(Places.EVERY_MINUTES, placesEvery.intValue) { m ->
+                    Places.setEveryMinutes(this@MainActivity, m)
+                    placesEvery.intValue = m
+                }
+                HorizontalDivider(color = Palette.Track)
+                Text(stringResource(R.string.places_mode_label), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((mode, label) in listOf(
+                        PlaceRules.Mode.PRECISE to R.string.places_mode_precise,
+                        PlaceRules.Mode.SAVER to R.string.places_mode_saver,
+                    )) {
+                        Chip(
+                            selected = placesMode.value == mode,
+                            onClick = {
+                                Places.setMode(this@MainActivity, mode)
+                                placesMode.value = mode
+                            },
+                            label = stringResource(label),
+                        )
+                    }
+                }
+                Text(
+                    stringResource(if (placesMode.value == PlaceRules.Mode.PRECISE) R.string.places_mode_precise_note else R.string.places_mode_saver_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.Meta,
+                )
             }
             placesMessage.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
         }

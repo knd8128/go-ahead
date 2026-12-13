@@ -3,6 +3,23 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-13 — 0.11.0: the place interval and a battery-saver mode
+
+**Done** — A user asked how the place is taken, to choose its interval and for a battery-saving
+mode (register 2026-12-13). Started in another session, finished here, as 0.11.0 (code 13):
+- `recording/Places.kt`: `PlaceRules` (pure: when a fix is due, which providers, what quality, how
+  old a stored fix may be). Interval from 1/2/5/10/15/30 min (default 10), mode Precise | Battery
+  saver (default Precise), in the `places` prefs. A conversation start follows the user's split.
+  Requests go through `LocationRequest` with the mode's quality and the 20 s deadline.
+- Settings → «Dónde se grabó»: the interval chips and the two modes with a note each (es-MX, English).
+- `PlaceRulesTest` (4). 230 JVM tests, 0 failures, `--rerun-tasks`.
+- Emulator (Medium_Phone_API_36.1, es-MX): the card renders; Precise saved a fix; Battery saver at
+  2 min saved one from the last known fix; prefs persisted. Restored to defaults, switch off, AVD shut down.
+
+**Pending** — Release and the reply to the user, on Abraham's go. Battery per mode on a real phone.
+
+**Blocked** — Nothing.
+
 ## 2026-12-13 — 0.10.0: the pendant's offline-storage sync, behind a switch
 
 **Done** — Abraham asked to advance the pending development work; no user had written since 0.9.0,

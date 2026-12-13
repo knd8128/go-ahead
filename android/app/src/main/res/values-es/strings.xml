@@ -178,7 +178,7 @@
     <!-- Dónde se grabó (0.5.0) -->
     <string name="places_section">Dónde se grabó</string>
     <string name="places_copy">Guardar dónde se grabó</string>
-    <string name="places_note">Se guarda un punto cuando inicia una conversación. Al exportar se agregan las coordenadas y una liga de Google Maps de cada conversación, y otro archivo con hora,lat,lon. Si copias a Drive, ese archivo también va a la carpeta del día.</string>
+    <string name="places_note">Se guarda un punto cuando inicia una conversación y, mientras siga grabando, otro cada vez que pase el tiempo que elijas abajo; no depende de la transcripción. Al exportar se agregan las coordenadas y una liga de Google Maps de cada conversación, y otro archivo con hora,lat,lon. Si copias a Drive, ese archivo también va a la carpeta del día.</string>
     <string name="places_denied">Sin permiso de ubicación no se puede guardar el lugar.</string>
     <string name="places_file_title">Dónde se grabó</string>
     <string name="places_unknown">%1$s  sin ubicación</string>
@@ -187,10 +187,16 @@
 
     <!-- Dónde se grabó: el interruptor debe decir qué está pasando (2 dic 2026). -->
     <string name="places_last">Último lugar guardado: %1$s, %2$s \u00B7 %3$d en total</string>
-    <string name="places_none_yet">Todavía no se guarda ninguno. Se guarda uno cuando inicia una conversación.</string>
+    <string name="places_none_yet">Todavía no se guarda ninguno. Se guarda uno cuando inicia una conversación y otro cada vez que pasa el tiempo elegido mientras graba.</string>
     <string name="places_location_off">La ubicación del celular está apagada, así que no se puede guardar el lugar.</string>
-    <string name="places_no_fix">El celular no pudo decir dónde está. Lo intenta otra vez en la siguiente conversación.</string>
+    <string name="places_no_fix">El celular no pudo decir dónde está. Lo intenta otra vez en un minuto mientras grabe.</string>
     <string name="places_test">Guardar uno ahora</string>
+    <string name="places_every_label">Mientras graba, guardar un punto cada</string>
+    <string name="places_mode_label">Precisión</string>
+    <string name="places_mode_precise">Precisa (GPS)</string>
+    <string name="places_mode_saver">Ahorro de batería</string>
+    <string name="places_mode_precise_note">Pide la posición exacta del celular con GPS. El margen es de pocos metros, pero gasta más batería, sobre todo con un tiempo corto.</string>
+    <string name="places_mode_saver_note">Usa el lugar que el celular ya tiene guardado si es reciente; si no, lo pide por wifi y la red celular sin prender el GPS. Gasta poca batería, pero puede desviarse decenas o cientos de metros.</string>
     <string name="places_csv_name">ubicaciones.csv</string>
 
     <!-- Transcribir aquí, o la app solo como puente del audio (2 dic 2026). -->

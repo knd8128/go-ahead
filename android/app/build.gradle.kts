@@ -15,8 +15,8 @@ android {
         // 31: the BLUETOOTH_SCAN/CONNECT runtime permissions and foreground-service types.
         minSdk = 31
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.10.0"
+        versionCode = 13
+        versionName = "0.11.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 

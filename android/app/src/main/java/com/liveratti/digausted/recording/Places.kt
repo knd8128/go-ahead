@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.CancellationSignal
 import android.util.Log
 import org.json.JSONObject
@@ -136,17 +137,61 @@ class PlaceLog(private val root: File, private val zone: () -> ZoneId = { ZoneId
 }
 
 /**
+ * When a fix is due and how it is asked for, kept apart from Android so it can be tested
+ * (2026-12-13, a user asked whether the place is taken by time or per transcription, to choose
+ * how often, and for a battery-saving mode).
+ *
+ * It is neither a timer nor tied to transcription: a fix is due when audio lands that opens a
+ * conversation (the audio before it ended at least the user's split ago) or when the last try is
+ * at least the user's interval old. No audio, no fix: the place belongs to the recording.
+ */
+object PlaceRules {
+    /** How the phone is asked. */
+    enum class Mode { PRECISE, SAVER }
+
+    fun resumed(lastAudioEndMs: Long, startedAtMs: Long, splitMs: Long): Boolean =
+        lastAudioEndMs == 0L || startedAtMs - lastAudioEndMs >= splitMs
+
+    fun due(resumed: Boolean, nowMs: Long, lastSampleMs: Long, everyMs: Long): Boolean =
+        resumed || nowMs - lastSampleMs >= everyMs
+
+    /**
+     * How old a fix the phone already holds may be and still count as the place. Precise mode only
+     * uses one when a fresh fix never came ([Places.LAST_KNOWN_MS]); saver mode uses it first,
+     * without asking, while it is no older than the interval, so it is never staler than the
+     * interval promises.
+     */
+    fun lastKnownWindowMs(mode: Mode, everyMs: Long): Long = when (mode) {
+        Mode.PRECISE -> Places.LAST_KNOWN_MS
+        Mode.SAVER -> minOf(everyMs, Places.LAST_KNOWN_MS)
+    }
+
+    /** The provider asked, in order of preference: saver never wakes the GPS while another exists. */
+    fun providers(mode: Mode): List<String> = when (mode) {
+        Mode.PRECISE -> listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        Mode.SAVER -> listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+    }
+
+    /** What the fused provider is asked for: GPS-grade, or Wi-Fi and cell only. */
+    fun quality(mode: Mode): Int = when (mode) {
+        Mode.PRECISE -> LocationRequest.QUALITY_HIGH_ACCURACY
+        Mode.SAVER -> LocationRequest.QUALITY_LOW_POWER
+    }
+}
+
+/**
  * Asks the phone where it is while it records, when the user turned that on (off by default,
  * 2026-12-02). A fix is taken when audio starts again after a silence long enough to end a
- * conversation — which is when a new audio file begins — and at most every [EVERY_MS] otherwise,
- * so a day of recording costs a handful of fixes rather than a continuous track.
+ * conversation — which is when a new audio file begins — and at most every interval the user
+ * chose otherwise ([everyMinutes], 10 min by default), so a day of recording costs a handful of
+ * fixes rather than a continuous track. The rules are [PlaceRules].
  *
  * ⚠️ Nothing here reaches the network: [LocationManager] answers from the phone itself, and the
  * fixes live next to the audio (ADR 0001).
  *
  * ⚠️ A switch that is on and writes nothing is a defect, not a quiet state (2026-12-02): every
  * try is remembered ([status]) so the screen can say when the last fix was and why there is
- * none, and a try that fails is retried in [RETRY_MS] instead of waiting out [EVERY_MS].
+ * none, and a try that fails is retried in [RETRY_MS] instead of waiting out the interval.
  */
 class Places private constructor(context: Context) {
     private val app = context.applicationContext
@@ -168,10 +213,11 @@ class Places private constructor(context: Context) {
             lastAudioEndMs = endedAtMs
             return
         }
-        val resumed = lastAudioEndMs == 0L || startedAtMs - lastAudioEndMs >= RESUME_MS
+        val split = com.liveratti.digausted.transcription.ConversationOptions.splitMs(app)
+        val resumed = PlaceRules.resumed(lastAudioEndMs, startedAtMs, split)
         lastAudioEndMs = endedAtMs
         val now = System.currentTimeMillis()
-        if (resumed || now - lastSampleMs >= EVERY_MS) sample(now)
+        if (PlaceRules.due(resumed, now, lastSampleMs, everyMs(app))) sample(now)
     }
 
     /**
@@ -186,9 +232,9 @@ class Places private constructor(context: Context) {
             return
         }
         val manager = app.getSystemService(LocationManager::class.java)
+        val mode = mode(app)
         val provider = manager?.let {
-            listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-                .firstOrNull { p -> runCatching { it.isProviderEnabled(p) }.getOrDefault(false) }
+            PlaceRules.providers(mode).firstOrNull { p -> runCatching { it.isProviderEnabled(p) }.getOrDefault(false) }
         }
         if (manager == null || provider == null) {
             remember(Reason.LOCATION_OFF, now)
@@ -197,6 +243,15 @@ class Places private constructor(context: Context) {
             return
         }
         lastSampleMs = now
+        // Saver mode: what the phone already holds, if it is no older than the interval, is the
+        // place, and nothing is woken to measure it again.
+        if (mode == PlaceRules.Mode.SAVER) {
+            lastKnown(manager, PlaceRules.lastKnownWindowMs(mode, everyMs(app)))?.let { fix ->
+                remember(null, now)
+                settle(fix, manager, now, then)
+                return
+            }
+        }
         asking = true
         remember(null, now)
         try {
@@ -206,7 +261,11 @@ class Places private constructor(context: Context) {
             // [WAIT_MS] and what the phone already knows is used instead.
             val signal = CancellationSignal()
             val done = java.util.concurrent.atomic.AtomicBoolean(false)
-            manager.getCurrentLocation(provider, signal, app.mainExecutor) { location: Location? ->
+            val request = LocationRequest.Builder(0L)
+                .setQuality(PlaceRules.quality(mode))
+                .setDurationMillis(WAIT_MS)
+                .build()
+            manager.getCurrentLocation(provider, request, signal, app.mainExecutor) { location: Location? ->
                 if (done.compareAndSet(false, true)) settle(location, manager, now, then)
             }
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
@@ -248,18 +307,18 @@ class Places private constructor(context: Context) {
         }
     }
 
-    private fun lastKnown(manager: LocationManager): Location? = try {
+    private fun lastKnown(manager: LocationManager, withinMs: Long = LAST_KNOWN_MS): Location? = try {
         listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
-            .filter { System.currentTimeMillis() - it.time <= LAST_KNOWN_MS }
+            .filter { System.currentTimeMillis() - it.time <= withinMs }
             .maxByOrNull { it.time }
     } catch (e: SecurityException) {
         null
     }
 
-    /** A try that gave nothing is tried again soon, rather than once every [EVERY_MS]. */
+    /** A try that gave nothing is tried again soon, rather than once every interval. */
     private fun retrySoon(now: Long) {
-        lastSampleMs = now - (EVERY_MS - RETRY_MS)
+        lastSampleMs = now - (everyMs(app) - RETRY_MS).coerceAtLeast(0L)
     }
 
     private fun remember(reason: Reason?, now: Long) {
@@ -302,11 +361,31 @@ class Places private constructor(context: Context) {
         private const val KEY_LAST_TRY = "last_try"
         private const val KEY_REASON = "last_reason"
 
-        /** A fix at most this often while audio keeps coming. */
-        const val EVERY_MS = 10 * 60_000L
+        private const val KEY_EVERY = "every_minutes"
+        private const val KEY_MODE = "mode"
 
-        /** Audio that starts this long after the last ended is a new conversation: worth a fix. */
-        const val RESUME_MS = 3 * 60_000L
+        /** The intervals the user can pick: a fix at most this often while audio keeps coming. */
+        val EVERY_MINUTES = listOf(1, 2, 5, 10, 15, 30)
+        const val DEFAULT_EVERY_MINUTES = 10
+        val DEFAULT_MODE = PlaceRules.Mode.PRECISE
+
+        fun everyMinutes(context: Context): Int =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_EVERY, DEFAULT_EVERY_MINUTES)
+                .takeIf { it in EVERY_MINUTES } ?: DEFAULT_EVERY_MINUTES
+
+        fun setEveryMinutes(context: Context, minutes: Int) {
+            if (minutes in EVERY_MINUTES) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_EVERY, minutes).apply()
+        }
+
+        fun everyMs(context: Context): Long = everyMinutes(context) * 60_000L
+
+        fun mode(context: Context): PlaceRules.Mode =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MODE, null)
+                ?.let { name -> runCatching { PlaceRules.Mode.valueOf(name) }.getOrNull() } ?: DEFAULT_MODE
+
+        fun setMode(context: Context, mode: PlaceRules.Mode) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_MODE, mode.name).apply()
+        }
 
         /** After a try that gave nothing, the next chunk of audio may try again this soon. */
         const val RETRY_MS = 60_000L

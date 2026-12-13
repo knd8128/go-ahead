@@ -196,7 +196,7 @@
     <!-- Where it was recorded (0.5.0) -->
     <string name="places_section">Where it was recorded</string>
     <string name="places_copy">Save where it was recorded</string>
-    <string name="places_note">A point is saved when a conversation starts. An export then carries the coordinates and a Google Maps link for each conversation, and a second file with hora,lat,lon. With the Drive copy on, that second file goes to the day\'s folder too.</string>
+    <string name="places_note">A point is saved when a conversation starts and, while recording goes on, once per the interval chosen below; it does not depend on transcription. An export then carries the coordinates and a Google Maps link for each conversation, and a second file with hora,lat,lon. With the Drive copy on, that second file goes to the day\'s folder too.</string>
     <string name="places_denied">Without location permission the place can\'t be saved.</string>
     <string name="places_file_title">Where it was recorded</string>
     <string name="places_unknown">%1$s  no location</string>
@@ -208,10 +208,16 @@
 
     <!-- Where it was recorded: the switch owes a visible answer (2026-12-02). -->
     <string name="places_last">Last place saved: %1$s, %2$s \u00B7 %3$d in all</string>
-    <string name="places_none_yet">Nothing saved yet. One is saved when a conversation starts.</string>
+    <string name="places_none_yet">Nothing saved yet. One is saved when a conversation starts, and then once per interval while it records.</string>
     <string name="places_location_off">Location is off on the phone, so no place can be saved.</string>
-    <string name="places_no_fix">The phone could not say where it is. It tries again with the next conversation.</string>
+    <string name="places_no_fix">The phone could not say where it is. It tries again in about a minute while it records.</string>
     <string name="places_test">Save one now</string>
+    <string name="places_every_label">While recording, save a point every</string>
+    <string name="places_mode_label">Accuracy</string>
+    <string name="places_mode_precise">Precise (GPS)</string>
+    <string name="places_mode_saver">Battery saver</string>
+    <string name="places_mode_precise_note">Asks for the phone\'s exact position, using GPS. A few metres off, but it spends more battery, more so with a short interval.</string>
+    <string name="places_mode_saver_note">Uses the place the phone already knows if it is recent enough; if not, it asks Wi-Fi and the cell network without turning on GPS. Spends little battery, but it can be off by tens or hundreds of metres.</string>
     <string name="places_csv_name">places.csv</string>
 
     <!-- Transcription on this phone, or the app as a bridge for the audio only (2026-12-02). -->

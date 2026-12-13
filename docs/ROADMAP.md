@@ -5,6 +5,8 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-13)
 
+000. 0.11.0 (2026-12-13, built, not released): the place interval and the battery-saver mode a user
+   asked for (register below). Next: Abraham's go to release it and answer the user.
 00. 0.10.0 (2026-12-13, built, not released): the pendant's offline-storage sync behind a switch that
    ships off (ADR 0006). Next: run it against a real pendant on an Android phone before telling the
    users about it or releasing it; then decide whether it ships on.
@@ -75,6 +77,24 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-13 — Where it was recorded: how often and how precisely (0.10.0 → 0.11.0)
+
+A user asked (after 0.9.0) three things about the place: (1) how it works — on a timer, each time a
+transcription is sent, or both; (2) if on a timer, to choose the interval; (3) two modes, a precise
+one and one that uses the position the phone already holds, to save battery.
+- **(1) Answer** — neither a timer nor transcription: a point when audio opens a conversation (after
+  the user's split of silence) and then at most once per interval while audio keeps coming; no audio,
+  no point. Status: done (to be told to the user).
+- **(2) Interval** ✅ — 1, 2, 5, 10, 15 or 30 min, default 10 (the old fixed value). The "new
+  conversation" rule now follows the user's split instead of a fixed 3 min. Status: done.
+- **(3) Two modes** ✅ — Precise (fused, high accuracy, GPS) is the default and the old behaviour;
+  Battery saver takes the phone's last known fix if no older than the interval (capped at 15 min),
+  otherwise a low-power fused/network request that never wakes the GPS while another provider exists.
+  `PlaceRules` in `recording/Places.kt`, `PlaceRulesTest`. Status: done.
+- **Released with 0.10.0's offline sync still behind its switch, off** — the sync has had one real
+  pendant run; it stays off by default. Status: proposed (release waits on Abraham's go).
+- Not measured: the battery cost of each mode on a real phone. Status: proposed.
 
 ### 2026-12-13 — The pendant's offline-storage sync (0.9.0 → 0.10.0)
 
