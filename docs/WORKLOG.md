@@ -40,6 +40,13 @@ on the pendant. Not seen yet: the late pass transcribing them, the Drive copy, t
 Finding: with the pendant just released by the other phone, the direct connect to the pinned address
 never came up for minutes, while a fresh scan found it in 3 s — the reconnect path, not the sync.
 
+**Afterwards** — At the maintainer's request the synced audio was copied off the test phone into his
+own day-record service, where the other phone would have filed it had the pendant not freed it (227
+chunks, ~90 min). A first naive sender re-posted on «busy» answers, which that service had already
+written to disk; the finish runs as a detached job on that box that re-sends what is missing slowly
+and then removes only the unreferenced copies it caused. Lesson for any backfill there: a «busy» answer
+has already claimed the chunk, so never re-post on it blindly.
+
 **Notes** — Not released and not sent to anyone. The emulator that was up at the start went
 offline during the first install and was rebooted for the smoke. On the test Pixel a botched copy
 emptied the pendant settings once (its link history only); they were rebuilt by hand.
