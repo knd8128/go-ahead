@@ -5,8 +5,8 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-13)
 
-000. 0.11.0 (2026-12-13, built, not released): the place interval and the battery-saver mode a user
-   asked for (register below). Next: Abraham's go to release it and answer the user.
+000. 0.11.0 (2026-12-13, released and sent to both users): the place interval and the battery-saver
+   mode a user asked for (register below). Next: battery per mode on a real phone.
 00. 0.10.0 (2026-12-13, built, not released): the pendant's offline-storage sync behind a switch that
    ships off (ADR 0006). Next: run it against a real pendant on an Android phone before telling the
    users about it or releasing it; then decide whether it ships on.
@@ -93,7 +93,8 @@ one and one that uses the position the phone already holds, to save battery.
   otherwise a low-power fused/network request that never wakes the GPS while another provider exists.
   `PlaceRules` in `recording/Places.kt`, `PlaceRulesTest`. Status: done.
 - **Released with 0.10.0's offline sync still behind its switch, off** — the sync has had one real
-  pendant run; it stays off by default. Status: proposed (release waits on Abraham's go).
+  pendant run; it stays off by default. Released on Abraham's go as `v0.11.0`; answer [1]–[3] sent to
+  the user who asked, the same text to the other. Status: done.
 - Not measured: the battery cost of each mode on a real phone. Status: proposed.
 
 ### 2026-12-13 — The pendant's offline-storage sync (0.9.0 → 0.10.0)

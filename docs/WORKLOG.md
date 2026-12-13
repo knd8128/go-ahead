@@ -16,7 +16,11 @@ mode (register 2026-12-13). Started in another session, finished here, as 0.11.0
 - Emulator (Medium_Phone_API_36.1, es-MX): the card renders; Precise saved a fix; Battery saver at
   2 min saved one from the last known fix; prefs persisted. Restored to defaults, switch off, AVD shut down.
 
-**Pending** — Release and the reply to the user, on Abraham's go. Battery per mode on a real phone.
+Released on Abraham's go as GitHub release `v0.11.0` (asset 732,236,590 bytes, SHA-256 checked on the
+upload server, download 200; rsync against 0.9.0 there, as before). Answer [1]–[3] sent to the user
+who asked, quoting the ask; the same text to the other user.
+
+**Pending** — Battery per mode on a real phone.
 
 **Blocked** — Nothing.
 
