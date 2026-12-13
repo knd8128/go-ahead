@@ -5,7 +5,7 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-13)
 
-0. 0.9.0 (2026-12-13): the fifth round's large asks — Drive without waiting for transcription, the
+0. 0.9.0 (2026-12-13, released and sent to both users): the fifth round's large asks — Drive without waiting for transcription, the
    status map with retry, the connection diagnosis. Next: the users' diagnosis file to explain the
    drops and the 1-minute blocks, and Silero's battery cost now that it runs in both modes.
    0.8.0 (2026-12-07, released and sent to both users): the fifth round's small and medium asks,
@@ -90,7 +90,7 @@ No new ask from the users since 0.8.0, so the three large ones of 2026-12-07 wer
   chunk cut on a drop should change. Not decided.
 
 Release delivery (2026-12-13): to both users when the release is up, the detailed answer to the one
-who asked, a summary to the other. Status: agreed.
+who asked, a summary to the other. Status: done (released and sent 2026-12-13).
 
 ### 2026-12-07 — Fifth round: a user's asks after 0.7.0 (0.7.0 → 0.8.0)
 

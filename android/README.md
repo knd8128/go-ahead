@@ -31,16 +31,16 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
 - `transcription/` (ADR 0004) — `Transcriber.kt` (runs, cursor, open tail), `TranscriptStore.kt`
   (per-day segment log), `Conversations.kt` (split rule, search), `Export.kt` (joined Ogg, `.txt`,
   `.srt`), `OpusDecoder.kt` + `Resampler.kt`, `Parakeet.kt` (sherpa-onnx), `ModelFiles.kt`,
-  `TranscriptionHost.kt`, `SpeechMarks.kt` (the split by speech in bridge mode), `Days.kt` (one day as the screen reads it); `TranscribeService.kt` holds «Transcribe now» and `ChargingJob`.
+  `TranscriptionHost.kt`, `SpeechMarks.kt` (the split by speech of audio without text, in both modes since 0.9.0), `Days.kt` (one day as the screen reads it); `TranscribeService.kt` holds «Transcribe now» and `ChargingJob`.
 - `drive/` (ADR 0001 follow-ups) — the optional copy to the user's own Google Drive:
   `DriveApi.kt` (`HttpDrive`, Drive REST v3, resumable uploads; the only network code),
   `DriveSync.kt` (`DrivePlan` = which conversations are settled, `DriveLedger`, `DriveSync`),
-  `DriveCopy.kt` (authorization with `AuthorizationClient`, settings, `DriveJob`). The OAuth
+  `DriveCopy.kt` (authorization with `AuthorizationClient`, settings, `DriveJob`, retry from the status map). The OAuth
   client is tied to the signing key's SHA-1: a build signed with another key gets «Could not
   connect to Google Drive».
 - `ui/` — `Theme.kt` (proposal A on paper and on the dark ground, one `Shades` per ground),
   `Parts.kt` (card, chip, switch row), `Player.kt`, `Calendar.kt`, `Windows.kt`, `Storage.kt`.
-- Tests: `ReleaseEightTest` (0.8.0: single tap opens apps, Drive upload time), `ReleaseSevenTest` (0.7.0: split by speech, gaps, pause schedules, pendant settings, single tap, Drive marks), `DriveTest`, `PlacesTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
+- Tests: `ReleaseNineTest` (0.9.0: audio to Drive before its text, failure codes, link outages and the diagnosis file), `ReleaseEightTest` (0.8.0: single tap opens apps, Drive upload time), `ReleaseSevenTest` (0.7.0: split by speech, gaps, pause schedules, pendant settings, single tap, Drive marks), `DriveTest`, `PlacesTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
   `RecordingTest`, `TranscriptionTest`, `ExportPartsTest`, `WindowsTest`, `StorageTest`,
   `ThemeTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
 

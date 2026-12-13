@@ -36,6 +36,11 @@ who closed the link.
 and the text landing beside it with the same name; their diagnosis file for the drops. The Silero
 pass now runs with transcription on too: its battery cost on their phones is unmeasured.
 
+Released 2026-12-13 (`v0.9.0`, asset 732,097,442 bytes, download checked) and sent to both users:
+the answer by number to the one who asked (with the request for the diagnosis file), a summary to
+the other. Uploaded the same way as 0.8.0: rsync against 0.8.0 on a fast server (246 MB sent),
+SHA-256 matched, asset uploaded from there.
+
 **Blocked** — Nothing.
 
 ## 2026-12-07 — 0.8.0: a user's fifth round, small and medium asks
