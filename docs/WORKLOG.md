@@ -23,7 +23,9 @@ The three large asks of the fifth round (register 2026-12-07), built as 0.9.0 (c
   only times, lengths and codes, plus each day's chunk holes and conversation pieces (no audio, no
   words). `LinkLedger.MAX_RECORDS` 200 → 1000: a week of ~95 drops (plus as many reconnects) was
   close to the old cap.
-143 JVM tests (`ReleaseNineTest` new). Emulator (Medium_Phone_API_36.1, es-MX): the status map on a
+Commits `94d7855` (code, ADR follow-up, docs) and `27f52d8` (delivery). 143 JVM tests, 0 failures
+(`ReleaseNineTest` new). APK checked before release: versionCode 11, 0.9.0, the new classes in the
+dex, signed with the same key as every earlier release. Emulator (Medium_Phone_API_36.1, es-MX): the status map on a
 phone-mic recording, the connection screen and the shared file with seeded link records
 (restored afterwards).
 
@@ -42,6 +44,10 @@ the other. Uploaded the same way as 0.8.0: rsync against 0.8.0 on a fast server 
 SHA-256 matched, asset uploaded from there.
 
 **Blocked** — Nothing.
+
+**Notes** — The ask is paraphrased because it names a user (public repo). The emulator's seeded
+link records were removed and the AVD shut down; the server copy of the APK was deleted after the
+upload. No change outside the repo besides the GitHub release `v0.9.0`.
 
 ## 2026-12-07 — 0.8.0: a user's fifth round, small and medium asks
 
