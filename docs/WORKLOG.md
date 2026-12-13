@@ -5,8 +5,10 @@ in here (see `CLAUDE.md`).
 
 ## 2026-12-13 — 0.11.0: the place interval and a battery-saver mode
 
-**Done** — A user asked how the place is taken, to choose its interval and for a battery-saving
-mode (register 2026-12-13). Started in another session, finished here, as 0.11.0 (code 13):
+**Done** — Abraham passed this on from another session; then, to «¿Publico la 0.11.0 y se la mando…? ¿También a
+Joe?», Abraham: "Si". A user asked how the place is taken, to choose its interval and for a battery-saving
+mode (register 2026-12-13). Started in another session, finished here, as 0.11.0 (code 13), commits
+`aa2ce29` (code) and `184dac4` (docs):
 - `recording/Places.kt`: `PlaceRules` (pure: when a fix is due, which providers, what quality, how
   old a stored fix may be). Interval from 1/2/5/10/15/30 min (default 10), mode Precise | Battery
   saver (default Precise), in the `places` prefs. A conversation start follows the user's split.
@@ -20,9 +22,20 @@ Released on Abraham's go as GitHub release `v0.11.0` (asset 732,236,590 bytes, S
 upload server, download 200; rsync against 0.9.0 there, as before). Answer [1]–[3] sent to the user
 who asked, quoting the ask; the same text to the other user.
 
+**Decided** — Register 2026-12-13 «Where it was recorded». No new ADR: it is a setting inside ADR 0001
+(nothing leaves the phone) and changes no lasting structure.
+- Claude: Precise and 10 min stay the defaults, so nothing changes for a user who touches nothing.
+- Claude: saver trusts a stored fix only as old as the interval (≤ 15 min), so it never claims a
+  staler place than the interval promises.
+- Claude: three es-MX strings reworded («cada el tiempo que elijas», «falla por pocos metros»).
+
 **Pending** — Battery per mode on a real phone.
 
 **Blocked** — Nothing.
+
+**Notes** — The adb device on the LAN at the start was a TV, not a phone; it was not touched. The
+emulator was restored to defaults (place switch off) and shut down. The upload server held no
+earlier APK, so 0.9.0 was fetched there from GitHub as the rsync base and removed afterwards.
 
 ## 2026-12-13 — 0.10.0: the pendant's offline-storage sync, behind a switch
 
