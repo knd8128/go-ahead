@@ -20,3 +20,6 @@ eval/private/
 # The speech model and the sherpa-onnx AAR: fetched, never committed (android/README.md)
 android/model-assets/
 android/app/libs/*.aar
+
+# Python
+__pycache__/

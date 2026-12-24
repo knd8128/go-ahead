@@ -5,8 +5,9 @@ in here (see `CLAUDE.md`).
 
 ## 2026-12-24 — 0.12.0: battery, reconnects, and letting go of what is in Drive
 
-**Done** — A user's sixth round (register 2026-12-24), built as 0.12.0 (code 14) and released to both
-users the same day (`v0.12.0`, asset SHA-256 `4c89b439…`, same signing certificate as 0.11.0):
+**Done** — The maintainer asked to analyse a user's sixth round of bugs and needs and fix them, and then
+said yes to releasing and answering (register 2026-12-24). Built as 0.12.0 (code 14), commits
+`40e6e20` (code) and `b6f6606` (docs):
 - Speech gate: libopus through JNI (`src/main/cpp/`, `NativeOpus.kt`), ten chunks at a time, one
   Silero per batch. CPU per 30 s chunk on an arm64 emulator: decode 252–275 → 14–15 ms, Silero
   90–110 ms either way (ADR 0007 has the table).
@@ -24,7 +25,11 @@ users the same day (`v0.12.0`, asset SHA-256 `4c89b439…`, same signing certifi
 Emulator (es-MX, synthetic voice, a test account's real Drive): 4 files copied on Wi-Fi; with Wi-Fi
 off and «Wi-Fi only» on, «Upload now» sent a new one over mobile data; the 7-day deletion waited for
 Wi-Fi, removed the day Drive still held and kept the day whose file was no longer there. The test
-folders went to that Drive's trash. 244 unit tests, from a clean build.
+folders went to that Drive's trash. 244 unit tests, 0 failures, `--rerun-tasks`.
+
+Released as GitHub release `v0.12.0` (id 496305390, asset `go-ahead-0.12.0.apk`, 725,295,129 bytes,
+SHA-256 `4c89b439…`, checked again on a download without a session; same signing certificate as
+0.11.0). The answers [1]–[6] went to the user who asked, quoting the ask; a summary to the other.
 
 A review of the uncommitted diff found nine defects, all fixed before the commit. The two that
 mattered: the automatic deletion took a stretch with speech and no text for silence, though it had
@@ -36,21 +41,25 @@ hand, one place per connection instead of per conversation, «Upload now» retry
 transcription turned off after choosing the deletion, rhythms running too often, and the 30 s scan
 stretching while the phone sleeps.
 
-**Decided** — ADRs 0007 and 0008, written by Claude for the maintainer to review. The upload rhythm keeps «after each conversation» as the
-default, so nothing changes for a user who touches nothing.
+**Decided**
+- Claude: ADR 0007 (libopus in batches, release builds) and ADR 0008 (letting go of audio in Drive).
+- Claude: the upload rhythm keeps «after each conversation» as the default, and the automatic deletion
+  and the Bluetooth saver ship off, so little changes for a user who touches nothing.
+- Abraham: release 0.12.0 and send it to both users.
 
-**Pending** — Battery on a real phone.
-The Bluetooth saver, the reconnect waits and the scan limits on a real pendant.
+**Pending** — Battery on a real phone: a user's screen after a full day. The Bluetooth saver, the
+reconnect waits and the scan limits on a real pendant. The rhythm jobs over several hours.
 
 **Blocked** — The cause of the 308 drops: it needs the user's diagnosis file.
 
 **Notes** — The debug build was suspected of the battery use and measured: on this path it made
-little difference.
+little difference. On close, the users' names and two message ids were taken out of older entries, and
+two tracked `.pyc` files with a local path were untracked; the git history still holds them.
 
 ## 2026-12-13 — 0.11.0: the place interval and a battery-saver mode
 
-**Done** — Abraham passed this on from another session; then, to «¿Publico la 0.11.0 y se la mando…? ¿También a
-Joe?», Abraham: "Si". A user asked how the place is taken, to choose its interval and for a battery-saving
+**Done** — Abraham passed this on from another session; then, asked whether to
+release 0.11.0 and send it to both users, Abraham: "Si". A user asked how the place is taken, to choose its interval and for a battery-saving
 mode (register 2026-12-13). Started in another session, finished here, as 0.11.0 (code 13), commits
 `aa2ce29` (code) and `184dac4` (docs):
 - `recording/Places.kt`: `PlaceRules` (pure: when a fix is due, which providers, what quality, how
@@ -178,7 +187,7 @@ upload. No change outside the repo besides the GitHub release `v0.9.0`.
 ## 2026-12-07 — 0.8.0: a user's fifth round, small and medium asks
 
 **Done** — Abraham: "atiende los chicos y medianos" (and, for the release, "dejalo subiendo",
-"mándasela también a Joe cuando termine"). A user confirmed 0.7.0 on his phone (speed, tabs, charging flag, LED off and the pendant's
+and to send it to the second user too). A user confirmed 0.7.0 on his phone (speed, tabs, charging flag, LED off and the pendant's
 buzz worked) and sent a fifth list. Abraham asked for the small and medium asks only (register
 2026-12-07). Built as 0.8.0 (code 10): the ongoing notification re-posted when cleared and shown on a
 «default», soundless channel with the app's microphone icon (`ic_stat_mic`); colour-blind upload
@@ -234,8 +243,7 @@ that streams all day. Stop the phone's mic inside a pause window instead of disc
 
 ## 2026-12-02 (night) — 0.6.1 seen uploading on a user's phone; four asks for Abraham
 
-**Done** — Standing ask, Abraham: «Y deja un monitor para Leo y José Luis y les respondes cuando
-escriban lo que sea». From 21:03 one user wrote that the upload «sigue sin funcionar» and repeated
+**Done** — Standing ask from Abraham: watch both users' chats and answer when they write. From 21:03 one user wrote that the upload «sigue sin funcionar» and repeated
 his 16:37 asks. He confirmed 0.6.1 installed (Android app info screenshot; the app itself shows no
 version). His own screenshots settled it: the 14:55–19:04 conversation reached Drive at 19:57 under
 0.6.1 with transcription off — **the 0.6.1 fix is verified on a real phone** — and the 19:08 one was
@@ -265,8 +273,7 @@ in parts, together with the bar.
 
 ## 2026-12-02 (evening) — 0.6.1: bridge mode never uploaded
 
-**Done** — Standing ask, Abraham: «Y deja un monitor para Leo y José Luis y les respondes cuando
-escriban lo que sea». At 16:37 one user reported that with transcription off nothing reached Drive
+**Done** — Standing ask from Abraham: watch both users' chats and answer when they write. At 16:37 one user reported that with transcription off nothing reached Drive
 (his screenshots showed two conversations «Sin transcribir todavía · el audio ya está» and only the
 12:12 audio in the day's folder); at 18:47 he answered the acknowledgement with a crying emoji, and
 was told the fix was under way. Cause: `DrivePlan` already planned bridge-mode audio, but the only

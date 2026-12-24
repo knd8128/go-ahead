@@ -54,8 +54,8 @@ Worklog entry, roadmap register (every idea discussed, including the "no"), ADRs
   ⚠️ A new mode needs its own trigger, not only its own plan.
 - 🚧 Phase 3, the second round: 0.5.0 (2026-12-02) answers the second round of feedback — named hours of the day as a filter, a calendar, exports cut under 50 MB / 9 h, what is kept on the phone and deleting it by date, the phone's own microphone, transcription off the charger unless battery saver or < 10 %, a places file beside the export, and dark mode. Follow-ups on ADRs 0001, 0003 and 0004; no new ADR.
 - 🚧 Place interval and battery-saver mode: 0.11.0 (2026-12-13, released to both users), `PlaceRules`.
-- 🚧 Phase 1, offline-storage sync: 0.10.0 (2026-12-13, built, not released) behind a switch that ships off, ADR 0006; never run against a real pendant on Android.
-- 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`, accent `#5B2B66` since 0.4.1); never run with a real pendant.
+- 🚧 Phase 1, offline-storage sync: 0.10.0 (2026-12-13; inside 0.11.0 and later) behind a switch that ships off, ADR 0006; one partial run against a real pendant.
+- 🚧 Phase 1, pendant bridge and local record: `android/` (README there), ADR 0003. Installed on a phone with proposal A's look (`ui/Theme.kt`, accent `#5B2B66` since 0.4.1); in daily use on the users' phones.
 
 ## Build and run
 

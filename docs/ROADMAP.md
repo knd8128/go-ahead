@@ -6,13 +6,14 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 ## Priorities (2026-12-24)
 
 0000. 0.12.0 (2026-12-24, released to both users): battery, reconnects, upload rhythm and letting go of
-   audio already in Drive (register below, ADRs 0007 and 0008). Next: a user's
-   battery screen after a full day, and the diagnosis file, which now also says what the app did each day.
+   audio already in Drive (register below, ADRs 0007 and 0008). Next: a user's battery
+   screen after a full day, and the diagnosis file, which now also says what the app did each day.
 000. 0.11.0 (2026-12-13, released and sent to both users): the place interval and the battery-saver
    mode a user asked for (register below). Next: battery per mode on a real phone.
-00. 0.10.0 (2026-12-13, built, not released): the pendant's offline-storage sync behind a switch that
-   ships off (ADR 0006). Next: run it against a real pendant on an Android phone before telling the
-   users about it or releasing it; then decide whether it ships on.
+00. 0.10.0 (2026-12-13): the pendant's offline-storage sync behind a switch that ships off (ADR 0006).
+   It is inside 0.11.0 and 0.12.0; the users have not been told. A first run against a real pendant
+   brought home ~82 min. Next: a run to the end, with the late pass and the Drive copy, before telling
+   the users; then decide whether it ships on.
 0. 0.9.0 (2026-12-13, released and sent to both users): the fifth round's large asks — Drive without waiting for transcription, the
    status map with retry, the connection diagnosis. Next: the users' diagnosis file to explain the
    drops and the 1-minute blocks, and Silero's battery cost now that it runs in both modes.
@@ -51,7 +52,7 @@ pendant's own counters do not explain, including what it stored offline.
 - Port the earlier Android bridge, drop everything that uploads ✅ (2026-11-30, `android/`, 56 JVM tests, emulator smoke)
 - Local record as Ogg Opus chunks, never evicted (ADR 0003) ✅ (2026-11-30)
 - First run with a real pendant on an Android phone ✅ (2026-11-30, on a user's phone: connected, recording and transcribing; the gap check of the acceptance is still open)
-- Offline-storage sync 🚧 (2026-12-13, 0.10.0, ADR 0006): built behind a switch that ships off, 80 engine tests ported from the earlier client, emulator smoke; never run against a real pendant on Android (⚠️ `0x12` deletes on firmware < 3.0.21; the files engine never sends it)
+- Offline-storage sync 🚧 (2026-12-13, 0.10.0, ADR 0006): built behind a switch that ships off, 80 engine tests ported from the earlier client, emulator smoke; first run against a real pendant on 2026-12-13 (ring, ~82 min of audio in 8 min), stopped before the end (⚠️ `0x12` deletes on firmware < 3.0.21; the files engine never sends it)
 
 ### Phase 2 — Transcription and export 🚧
 **Acceptance:** «Transcribir ahora» on a 1 h conversation finishes on the phone with the screen
@@ -112,6 +113,11 @@ and 4.9 GB in 24 days, and asked six things.
 - **Found on the way** ✅ — two pieces starting in the same minute shared a name in Drive and wrote
   over each other on every run; audio brought home late to a finished day was never uploaded; the
   published APKs were debug builds. Status: done.
+- **How it reaches the users** ✅ — released as `v0.12.0` and sent to both, with the six answers to the
+  one who asked. Status: done.
+- **A day with nobody talking never leaves the phone by itself** — Drive holds no file of it, so there
+  is nothing to confirm, and it stays until deleted by hand. Status: proposed (let the speech gate's
+  word be enough), if a user's days show it matters.
 - Evicting audio when the disk is low: no, ADR 0003 stands. Status: discarded.
 
 ### 2026-12-13 — Where it was recorded: how often and how precisely (0.10.0 → 0.11.0)
@@ -263,15 +269,13 @@ Released 2026-12-07 (`v0.7.0`) and sent to both users: the answer [1]–[13] to 
 summary to the other. Next: their screenshots of battery and of the LED, buzz and charging on a real
 pendant. Status: done (0.7.0); pendant-side behaviour unverified.
 
-### 2026-12-02 (16:37) — Leo's first feedback on 0.6.0
+### 2026-12-02 (16:37) — A user's first feedback on 0.6.0
 
 - **Bug, confirmed from his screenshots: with transcription off, audio does not reach Drive.** His
   Drive folder for 2026-12-02 at 15:50 has `2026-12-02_1212.ogg` (uploaded 14:49) but nothing for the
   13:08–14:51 and 14:55–15:49 conversations, which the app shows as «Sin transcribir todavía · el
   audio ya está». 0.6.0 promised the bridge mode still saves and uploads audio and location; he
-  suspects the upload is triggered by the transcription. Screenshots:
-  `~/Library/Caches/jarvix-wa-media/personal-3EB08FD4150DDEF4D9EC7D.jpg` (Drive) and
-  `…-3EB039A8DA13AE64441B13.jpg` (home). Answered him as JARVIX (`3EB0D14DB4857F6B67D012`): failure
+  suspects the upload is triggered by the transcription. Answered: failure
   acknowledged, no date given. **Done in 0.6.1 (2026-12-02 ~19:00)**: the plan for bridge mode was right;
   the *trigger* was missing. Only a finished transcription run called `DriveJob.soon`, so with
   transcription off the audio waited for the hourly periodic job (unmetered + battery-not-low, which
@@ -281,22 +285,22 @@ pendant. Status: done (0.7.0); pendant-side behaviour unverified.
   cannot reschedule its own id while running). Verified on Medium_Phone_API_36.1: job 6 pending with
   16 min latency after the first phone-mic chunk, enqueue time unchanged after three chunks. Not
   verified: the upload itself (that AVD has no Google account; the other has no room for the APK).
-  Leo was told on WhatsApp it was being fixed before Abraham said go — a defect of ours, not a
+  The user was told it was being fixed before the maintainer said go — a defect of ours, not a
   feature. Status: done.
-- **Leo asks: pause the Omi by schedule** — choose the hours in which it listens, with more options
+- **A user asks: pause the Omi by schedule** — choose the hours in which it listens, with more options
   like the filters. Passed to Abraham, not promised. Status: proposed.
-- **Leo asks: a dot on each conversation that shows its audio is already uploaded.** Passed to
-  Abraham, not promised. Status: proposed. Leo asked again at 21:03 and 21:09: with no mark he
+- **A user asks: a dot on each conversation that shows its audio is already uploaded.** Passed to
+  Abraham, not promised. Status: proposed. The user asked again at 21:03 and 21:09: with no mark he
   checks Drive by hand.
-- **Leo asks (21:13): shorter conversations** — split at 1 min of silence instead of 3, or make
+- **A user asks (21:13): shorter conversations** — split at 1 min of silence instead of 3, or make
   it configurable; he prefers many files to one long one. Context, measured from his screenshots:
   0.6.1 does upload (14:55–19:04 reached Drive 19:57), but with the Omi streaming non-stop a
   bridge-mode conversation only closes on a double tap or a disconnect (his ran 4 h and 1 h 43 min),
   so the open one sits on the phone. Claude's suggestion: upload long open conversations in parts
   (e.g. hourly) together with the dot. Passed to Abraham, not promised. Status: proposed.
-- **Leo refines the mark (21:17):** a bar at the start of each conversation instead of a dot —
+- **The user refines the mark (21:17):** a bar at the start of each conversation instead of a dot —
   yellow = finished, not uploaded; green = uploaded; red = failed to upload or save. **And** the
-  wait before upload configurable, 3 min or less instead of 15. Leo was sent the four asks as one
+  wait before upload configurable, 3 min or less instead of 15. The user was sent the four asks as one
   list (schedules, the bar, the 1-min split, the upload wait). Status: superseded by the next bullet.
 - **Abraham's word (2026-12-02 21:18, in that WhatsApp chat):** on the split, «esto no lo podemos
   hacer aún porque eso viene en el firmware del OMI y no hemos hecho pruebas, hasta que sea seguro no
@@ -311,7 +315,7 @@ pendant. Status: done (0.7.0); pendant-side behaviour unverified.
 - **Abraham (2026-12-02, in the terminal, after being told the split is phone-side): «Si».** The
   conversation split goes into 0.7.0 too: in bridge mode, run Silero VAD alone over the pendant's
   audio so silence ends a conversation by speech, never by the stream stopping; the gap (1 min or
-  his choice) configurable as Leo asked. No firmware is touched: Abraham keeps the pendant on its
+  his choice) configurable as the user asked. No firmware is touched: Abraham keeps the pendant on its
   vendor image until a custom one is tested (his words, 21:18). Next: build 0.7.0 in a session opened in this repo. Status: agreed.
 
 ### 2026-12-02 (afternoon) — Waiting on 0.6.0, and how the waiting is done
