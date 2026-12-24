@@ -5,7 +5,8 @@ in here (see `CLAUDE.md`).
 
 ## 2026-12-24 — 0.12.0: battery, reconnects, and letting go of what is in Drive
 
-**Done** — A user's sixth round (register 2026-12-24), built as 0.12.0 (code 14), not released:
+**Done** — A user's sixth round (register 2026-12-24), built as 0.12.0 (code 14) and released to both
+users the same day (`v0.12.0`, asset SHA-256 `4c89b439…`, same signing certificate as 0.11.0):
 - Speech gate: libopus through JNI (`src/main/cpp/`, `NativeOpus.kt`), ten chunks at a time, one
   Silero per batch. CPU per 30 s chunk on an arm64 emulator: decode 252–275 → 14–15 ms, Silero
   90–110 ms either way (ADR 0007 has the table).
@@ -38,7 +39,7 @@ stretching while the phone sleeps.
 **Decided** — ADRs 0007 and 0008, written by Claude for the maintainer to review. The upload rhythm keeps «after each conversation» as the
 default, so nothing changes for a user who touches nothing.
 
-**Pending** — Release and the answer to the user, on the maintainer's go. Battery on a real phone.
+**Pending** — Battery on a real phone.
 The Bluetooth saver, the reconnect waits and the scan limits on a real pendant.
 
 **Blocked** — The cause of the 308 drops: it needs the user's diagnosis file.

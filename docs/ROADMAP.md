@@ -5,9 +5,9 @@ Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocke
 
 ## Priorities (2026-12-24)
 
-0000. 0.12.0 (2026-12-24, built, not released): battery, reconnects, upload rhythm and letting go of
-   audio already in Drive (register below, ADRs 0007 and 0008). Next: release on the maintainer's go;
-   then a user's diagnosis file, which now also says what the app did each day.
+0000. 0.12.0 (2026-12-24, released to both users): battery, reconnects, upload rhythm and letting go of
+   audio already in Drive (register below, ADRs 0007 and 0008). Next: a user's
+   battery screen after a full day, and the diagnosis file, which now also says what the app did each day.
 000. 0.11.0 (2026-12-13, released and sent to both users): the place interval and the battery-saver
    mode a user asked for (register below). Next: battery per mode on a real phone.
 00. 0.10.0 (2026-12-13, built, not released): the pendant's offline-storage sync behind a switch that
