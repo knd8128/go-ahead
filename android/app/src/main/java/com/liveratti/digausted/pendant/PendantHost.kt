@@ -40,6 +40,7 @@ class PendantHost private constructor(context: Context) {
                 onOpen = { action -> openApp(action) },
                 onPhoneBuzz = { pulses -> buzzPhone(pulses) },
                 pauseWindows = { com.liveratti.digausted.transcription.PauseWindows.windows(app) },
+                watched = { onStatus != null },
             ).also { it.start() }
             Log.i(TAG, "pendant bridge on")
         } else if (!run && bridge != null) {
@@ -71,6 +72,11 @@ class PendantHost private constructor(context: Context) {
 
     fun unmute() {
         bridge?.unmute()
+    }
+
+    /** The Bluetooth saver changed in Settings. */
+    fun applyPriority() {
+        bridge?.applyPriority()
     }
 
     /** The LED level changed in Settings. */

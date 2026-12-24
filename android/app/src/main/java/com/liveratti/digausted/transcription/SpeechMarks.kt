@@ -1,12 +1,16 @@
 package com.liveratti.digausted.transcription
 
 import android.content.Context
+import android.os.Debug
 import android.util.Log
 import com.liveratti.digausted.pendant.PendantHost
 import com.liveratti.digausted.recording.AudioStore
+import com.liveratti.digausted.recording.Places
+import com.liveratti.digausted.recording.Usage
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Where the speech gate heard speech in each chunk of a day, written beside the audio as
@@ -92,44 +96,81 @@ class SpeechMarks(private val heard: Set<Long>, private val speech: List<Pair<Lo
  * did not transcribe; now always, because the audio still waiting for the transcriber needs its
  * silences too, to end and go to Drive before its text. A
  * restart leaves a few chunks unheard; the next chunk of that day hears them too, from the
- * first one the day had heard. Only the newest day is heard. One fresh Silero per chunk: ≈ 2 MB loaded every 30 s, against a
- * gate whose state would otherwise leak across a hole in the audio.
+ * first one the day had heard. Only the newest day is heard, and the end of the one before.
+ *
+ * Since 0.12.0 (ADR 0007) it hears in batches of [BATCH] chunks instead of waking for each one,
+ * decodes with [NativeOpus], and one Silero hears the whole batch, reset between chunks so no
+ * state leaks across a hole. Whoever needs the marks up to date asks: the Drive copy before it
+ * plans ([now]), the screen while it is open ([soon]).
  */
 object SpeechMarker {
     private const val TAG = "digausted.speech"
     private val worker = Executors.newSingleThreadExecutor()
 
+    /** Five minutes of audio: far below what any split or upload wait could notice. */
+    private const val BATCH = 10
+    /** Up to this many chunks (30 min) a day with nothing heard yet has just begun. */
+    private const val BEGUN = 60
+    private val unheard = AtomicInteger(0)
+
+    /** A chunk reached the disk; every [BATCH] of them are heard together. */
     fun onChunk(context: Context) {
-        val app = context.applicationContext
-        worker.execute { runCatching { catchUp(app) }.onFailure { Log.w(TAG, "speech marks failed", it) } }
+        // «Only when it starts» needs to know of a start while the phone is still there.
+        val batch = if (Places.startOnly(context)) 2 else BATCH
+        if (unheard.incrementAndGet() >= batch) soon(context)
     }
 
-    private fun catchUp(app: Context) {
+    /** Hears what is waiting, in the background. */
+    fun soon(context: Context) {
+        val app = context.applicationContext
+        worker.execute { now(app) }
+    }
+
+    /** Hears what is waiting, on the caller's thread. */
+    @Synchronized
+    fun now(context: Context) {
+        val app = context.applicationContext
+        unheard.set(0)
+        runCatching {
+            val store = PendantHost.of(app).store
+            val days = synchronized(store) { store.days().take(2) }
+            days.forEachIndexed { i, day -> catchUp(app, day, newest = i == 0) }
+        }.onFailure { Log.w(TAG, "speech marks failed", it) }
+    }
+
+    private fun catchUp(app: Context, day: String, newest: Boolean) {
         val models = ModelFiles(app)
         if (!models.installGate()) return
         val store = PendantHost.of(app).store
-        val day = synchronized(store) { store.days().firstOrNull() } ?: return
         val dir = File(store.root, day)
         val marks = SpeechMarks.read(dir)
+        if (marks.isEmpty && !newest) return
         val chunks = synchronized(store) { store.chunks(day) }
         // A day first heard mid-way keeps its earlier audio whole (what was uploaded stays
-        // named as it was); after the first heard chunk every chunk is heard.
+        // named as it was); after the first heard chunk every chunk is heard. A day that has
+        // just begun is heard from its first chunk: its first batch is not «mid-way».
         val first = if (marks.isEmpty) {
-            chunks.lastOrNull()?.startedAtMs
+            chunks.getOrNull(if (chunks.size <= BEGUN) 0 else chunks.size - BATCH)?.startedAtMs
         } else {
             chunks.firstOrNull { marks.knows(it.startedAtMs) }?.startedAtMs
         } ?: return
         val todo = chunks.filter { it.startedAtMs >= first && !marks.knows(it.startedAtMs) }
         if (todo.isEmpty()) return
-        val pcm = OpusDecoder()
-        for (chunk in todo) {
-            val gate = SileroGate(models)
-            val speech = try {
-                SpeechMarks.hear(chunk, pcm, gate)
-            } finally {
-                gate.release()
+        val fresh = mutableListOf<Pair<Long, Long>>()
+        val cpu = Debug.threadCpuTimeNanos()
+        val gate = SileroGate(models)
+        try {
+            for (chunk in todo) {
+                val speech = SpeechMarks.hear(chunk, NativeOpus, gate)
+                gate.reset()
+                SpeechMarks.append(dir, chunk.startedAtMs, chunk.startedAtMs + chunk.durationMs, speech)
+                fresh += speech
             }
-            SpeechMarks.append(dir, chunk.startedAtMs, chunk.startedAtMs + chunk.durationMs, speech)
+        } finally {
+            gate.release()
+            Usage.add(app, Usage.GATE_CHUNKS, todo.size.toLong())
+            Usage.add(app, Usage.GATE_MS, (Debug.threadCpuTimeNanos() - cpu) / 1_000_000)
         }
+        if (newest) Places.of(app).onSpeech(fresh, synchronized(store) { store.conversationEnds() })
     }
 }

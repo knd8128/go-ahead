@@ -15,9 +15,40 @@ android {
         // 31: the BLUETOOTH_SCAN/CONNECT runtime permissions and foreground-service types.
         minSdk = 31
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.11.0"
+        versionCode = 14
+        versionName = "0.12.0"
         ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild { cmake { arguments += "-DCMAKE_BUILD_TYPE=Release" } }
+    }
+
+    // libopus for the speech gate (ADR 0007); CMake downloads its source, pinned by hash.
+    ndkVersion = "29.0.14206865"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
+    signingConfigs {
+        // Every published APK carries this machine's default key; a different one would not
+        // install over them, and the Drive OAuth client is tied to it (ADR 0001).
+        create("published") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        // ⚠️ What users install is `assembleRelease` (0.12.0). Up to 0.11.0 it was the debug APK:
+        // `adb run-as` could read the recordings of a phone with USB debugging on, and Android
+        // does not optimize a debuggable app. No shrinking: sherpa-onnx is reached by JNI.
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("published")
+        }
     }
 
     buildFeatures { compose = true }

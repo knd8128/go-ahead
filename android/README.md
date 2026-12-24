@@ -16,9 +16,13 @@ Two things are not in git and must be fetched once:
   Without it the APK builds, but the app says the model is not on the phone.
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug --rerun-tasks > build.log 2>&1   # never trust -q builds
-adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest assembleRelease --rerun-tasks > build.log 2>&1   # never trust -q builds
+adb -s <serial> install -r app/build/outputs/apk/release/app-release.apk
 ```
+
+Users get the release build (ADR 0007), signed with the machine's default debug keystore like every
+earlier APK. It needs NDK 29.0.14206865 and CMake 3.31.6; CMake downloads libopus 1.5.2 (BSD) once,
+pinned by hash.
 
 - `pendant/` — `OmiWire.kt` (GATT UUIDs, codec, packet reassembly, button), `LinkState.kt`
   (link ledger, mute, absences), `Recovery.kt` (GATT op queue, discovery watchdog, reconnect
@@ -27,10 +31,11 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
 - `recording/` — `OggOpus.kt` (RFC 7845 writer), `AudioStore.kt` (durable chunks, `ends.log`),
   `MicRecorder.kt` + `MicService.kt` (the phone's own microphone, same chunks as the pendant;
   the pendant pauses while it runs), `Places.kt` (where a recording started, off by default),
-  `Purge.kt` (what is on disk, and the deletion the user asks for by date).
+  `Purge.kt` (what is on disk, and the deletion the user asks for by date), `Usage.kt` (what the app
+  did each day, for the diagnosis file).
 - `transcription/` (ADR 0004) — `Transcriber.kt` (runs, cursor, open tail), `TranscriptStore.kt`
   (per-day segment log), `Conversations.kt` (split rule, search), `Export.kt` (joined Ogg, `.txt`,
-  `.srt`), `OpusDecoder.kt` + `Resampler.kt`, `Parakeet.kt` (sherpa-onnx), `ModelFiles.kt`,
+  `.srt`), `OpusDecoder.kt` + `Resampler.kt`, `NativeOpus.kt` (libopus, for the speech gate), `Parakeet.kt` (sherpa-onnx), `ModelFiles.kt`,
   `TranscriptionHost.kt`, `SpeechMarks.kt` (the split by speech of audio without text, in both modes since 0.9.0), `Days.kt` (one day as the screen reads it); `TranscribeService.kt` holds «Transcribe now» and `ChargingJob`.
 - `drive/` (ADR 0001 follow-ups) — the optional copy to the user's own Google Drive:
   `DriveApi.kt` (`HttpDrive`, Drive REST v3, resumable uploads; the only network code),
@@ -40,7 +45,7 @@ adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
   connect to Google Drive».
 - `ui/` — `Theme.kt` (proposal A on paper and on the dark ground, one `Shades` per ground),
   `Parts.kt` (card, chip, switch row), `Player.kt`, `Calendar.kt`, `Windows.kt`, `Storage.kt`.
-- Tests: `ReleaseNineTest` (0.9.0: audio to Drive before its text, failure codes, link outages and the diagnosis file), `ReleaseEightTest` (0.8.0: single tap opens apps, Drive upload time), `ReleaseSevenTest` (0.7.0: split by speech, gaps, pause schedules, pendant settings, single tap, Drive marks), `DriveTest`, `PlacesTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
+- Tests: `ReleaseTwelveTest` (0.12.0: reconnect waits, place retries, names in Drive, letting go of audio), `ReleaseNineTest` (0.9.0: audio to Drive before its text, failure codes, link outages and the diagnosis file), `ReleaseEightTest` (0.8.0: single tap opens apps, Drive upload time), `ReleaseSevenTest` (0.7.0: split by speech, gaps, pause schedules, pendant settings, single tap, Drive marks), `DriveTest`, `PlacesTest`, `PendantWireTest`, `PendantLinkTest`, `PendantRecoveryTest`,
   `RecordingTest`, `TranscriptionTest`, `ExportPartsTest`, `WindowsTest`, `StorageTest`,
   `ThemeTest` and `LocalizationTest` (`RecordingTest`'s decode check needs `ffmpeg` on the PATH or in `/opt/homebrew/bin`; skipped without it).
 

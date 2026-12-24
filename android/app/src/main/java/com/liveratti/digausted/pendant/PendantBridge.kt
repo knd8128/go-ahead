@@ -3,6 +3,7 @@ package com.liveratti.digausted.pendant
 import com.liveratti.digausted.recording.AudioStore
 import com.liveratti.digausted.recording.OggOpus
 import com.liveratti.digausted.recording.Places
+import com.liveratti.digausted.recording.Usage
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -24,6 +25,7 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelUuid
+import android.os.PowerManager
 import android.util.Log
 
 private const val TAG = "digausted.pendant"
@@ -69,6 +71,8 @@ class PendantBridge(
     private val onPhoneBuzz: (List<Int>) -> Unit = {},
     /** The hours in which nothing is recorded, read again on every tick. */
     private val pauseWindows: () -> List<com.liveratti.digausted.transcription.TimeWindow> = { emptyList() },
+    /** Whether a screen shows the status now; without one the counters are pushed far less. */
+    private val watched: () -> Boolean = { true },
 ) {
     enum class Link { IDLE, BLUETOOTH_OFF, SCANNING, CONNECTING, CONNECTED }
 
@@ -135,6 +139,15 @@ class PendantBridge(
     /** The audio subscription last written (on/off), so its confirmation can be read. */
     private var audioWant: Boolean? = null
     private var retryViaScan = false
+    /** When the current link came up, to tell a link that held from one that keeps falling. */
+    private var upAt = 0L
+
+    /**
+     * Held only while a short reconnect wait or one 30 s scan runs ([ReconnectPolicy]), with a timeout: a handler's
+     * clock stops when the phone sleeps, and 5 s would become the minutes until something else wakes it.
+     */
+    private val waitLock: PowerManager.WakeLock? = app.getSystemService(PowerManager::class.java)
+        ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "digausted:reconnect")?.apply { setReferenceCounted(false) }
 
     private var storageControl: BluetoothGattCharacteristic? = null
     /** Lazy: [com.liveratti.digausted.transcription.TranscriptionHost] reaches back into the host that builds this bridge. */
@@ -155,6 +168,8 @@ class PendantBridge(
     }
 
     private val retry = Runnable { connectOrScan(viaScan = retryViaScan) }
+    private val scanTimeout = Runnable { onScanTimeout() }
+    private val lookAround = Runnable { onLookAround() }
     private val readinessCheck = Runnable { checkReadiness() }
 
     private val tick = object : Runnable {
@@ -208,7 +223,7 @@ class PendantBridge(
         stopping = true
         running = false
         handler.removeCallbacks(tick)
-        handler.removeCallbacks(retry)
+        cancelWait()
         handler.removeCallbacks(readinessCheck)
         try { app.unregisterReceiver(bluetoothState) } catch (_: Exception) {}
         stopScan()
@@ -235,8 +250,24 @@ class PendantBridge(
 
     // -- connection -------------------------------------------------------------------
 
-    private fun connectOrScan(viaScan: Boolean = false) {
+    /**
+     * Tries again in [delayMs]. [awake] keeps the phone awake so the wait is really that short:
+     * only after a link that was up has just fallen, never while looking for an absent pendant.
+     */
+    private fun retryIn(delayMs: Long, viaScan: Boolean, awake: Boolean = false) {
+        retryViaScan = viaScan
         handler.removeCallbacks(retry)
+        handler.postDelayed(retry, delayMs)
+        if (awake) runCatching { waitLock?.acquire(delayMs + 1_000L) }
+    }
+
+    private fun cancelWait() {
+        handler.removeCallbacks(retry)
+        if (waitLock?.isHeld == true) runCatching { waitLock?.release() }
+    }
+
+    private fun connectOrScan(viaScan: Boolean = false) {
+        cancelWait()
         if (!running || gatt != null || scanning != null) return
         val adapter = adapter
         if (adapter == null || !adapter.isEnabled) {
@@ -247,9 +278,11 @@ class PendantBridge(
         val known = settings.address?.takeIf { BluetoothAdapter.checkBluetoothAddress(it) }
         if (known != null && !viaScan) {
             connect(adapter.getRemoteDevice(known), background = true)
+            handler.removeCallbacks(lookAround)
+            handler.postDelayed(lookAround, reconnect.passiveMs())
             return
         }
-        val scanner = adapter.bluetoothLeScanner ?: return
+        val scanner = adapter.bluetoothLeScanner ?: return retryIn(reconnect.failed().delayMs, viaScan)
         // ⚠️ A scan after repeated failures looks for the SAME pendant (address
         // filter); only «Olvidar este collar» lets it pick another one.
         val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(Omi.AUDIO_SERVICE))
@@ -267,7 +300,14 @@ class PendantBridge(
                 }
             }
             override fun onScanFailed(errorCode: Int) {
-                handler.post { Log.i(TAG, "scan failed: $errorCode"); scanning = null }
+                handler.post {
+                    Log.i(TAG, "scan failed: $errorCode")
+                    if (scanning == null) return@post
+                    scanning = null
+                    handler.removeCallbacks(scanTimeout)
+                    // It used to stay here, looking like a search and searching nothing (0.12.0).
+                    if (running && gatt == null) retryIn(reconnect.failed().delayMs, viaScan = false)
+                }
             }
         }
         scanning = callback
@@ -276,12 +316,44 @@ class PendantBridge(
             ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build(),
             callback,
         )
+        handler.removeCallbacks(scanTimeout)
+        handler.postDelayed(scanTimeout, SCAN_MS)
+        // Awake for these 30 s, or the scan would stay on for as long as the phone sleeps. Only
+        // with a pendant already known: these looks are minutes apart ([ReconnectPolicy.passiveMs]).
+        if (settings.address != null) runCatching { waitLock?.acquire(SCAN_MS + 1_000L) }
+        Usage.add(app, Usage.SCANS)
         publish(status.copy(link = Link.SCANNING))
     }
 
+    /**
+     * A scan is a short look, never a state (0.12.0): it used to run until the pendant came
+     * back, hours of radio for a pendant left at home, and Android stops listening to a scan
+     * that long anyway. A known pendant goes back to the passive wait; an unknown one is looked
+     * for again after a pause.
+     */
+    private fun onScanTimeout() {
+        if (scanning == null || gatt != null) return
+        stopScan()
+        if (settings.address != null) connectOrScan() else retryIn(SCAN_PAUSE_MS, viaScan = false)
+    }
+
+    /**
+     * The passive wait has lasted a while without the pendant. Once in a while it is worth one
+     * short scan: a pendant another phone has just let go of answered a scan in 3 s after minutes
+     * of silence on the passive wait (seen 2026-12-13).
+     */
+    private fun onLookAround() {
+        if (!running || everUp || gatt == null || status.link != Link.CONNECTING) return
+        gatt?.close()
+        clearLink()
+        connectOrScan(viaScan = true)
+    }
+
     private fun stopScan() {
+        handler.removeCallbacks(scanTimeout)
         val callback = scanning ?: return
         scanning = null
+        if (waitLock?.isHeld == true) runCatching { waitLock?.release() }
         try { adapter?.bluetoothLeScanner?.stopScan(callback) } catch (_: Exception) {}
     }
 
@@ -362,6 +434,7 @@ class PendantBridge(
                     // Only the stack's own answer says the audio is subscribed.
                     audioSubscribed = gattStatus == BluetoothGatt.GATT_SUCCESS && audioWant == true
                     if (gattStatus != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "audio subscription failed: GATT $gattStatus")
+                    else askPriority(g)
                     publish(status)
                 }
                 if (uuid == OmiStorage.CONTROL && gattStatus == BluetoothGatt.GATT_SUCCESS) {
@@ -392,8 +465,11 @@ class PendantBridge(
 
     private fun onUp(g: BluetoothGatt) {
         everUp = true
+        upAt = System.currentTimeMillis()
+        handler.removeCallbacks(lookAround)
         reconnect.up()
-        links.up(System.currentTimeMillis())
+        Usage.add(app, Usage.CONNECTS)
+        links.up(upAt)
         settings.saveLinks(links)
         // A reconnect starts a fresh counter history: the firmware may have
         // rebooted, and a «gap» spanning a disconnect means nothing.
@@ -406,6 +482,7 @@ class PendantBridge(
 
     private fun onDown(g: BluetoothGatt, gattStatus: Int) {
         val wasUp = everUp
+        val ours = relinking
         handler.removeCallbacks(readinessCheck)
         flushAndCut()
         val reason = if (bluetoothOff) "Bluetooth off on the phone" else "GATT $gattStatus"
@@ -424,11 +501,11 @@ class PendantBridge(
         publish(status.copy(link = Link.CONNECTING))
         if (!running || bluetoothOff) return
         if (wasUp) {
-            connectOrScan()
+            val wait = if (ours) 0L else reconnect.dropped(System.currentTimeMillis() - upAt)
+            if (wait == 0L) connectOrScan() else retryIn(wait, viaScan = false, awake = true)
         } else {
             val plan = reconnect.failed()
-            retryViaScan = plan.viaScan
-            handler.postDelayed(retry, plan.delayMs)
+            retryIn(plan.delayMs, plan.viaScan)
         }
     }
 
@@ -490,7 +567,7 @@ class PendantBridge(
 
     private fun radioOff() {
         bluetoothOff = true
-        handler.removeCallbacks(retry)
+        cancelWait()
         handler.removeCallbacks(readinessCheck)
         stopScan()
         if (gatt != null) {
@@ -510,6 +587,7 @@ class PendantBridge(
     private fun clearLink() {
         offline.linkDropped()
         handler.removeCallbacks(offlineTick)
+        handler.removeCallbacks(lookAround)
         storageControl = null
         gatt = null
         audio = null
@@ -574,6 +652,23 @@ class PendantBridge(
     private fun kickOffline() {
         handler.removeCallbacks(offlineTick)
         handler.post(offlineTick)
+    }
+
+    /** The user flipped the Bluetooth saver: asked of the link in use now. */
+    fun applyPriority() = handler.post { gatt?.let { if (audioSubscribed) askPriority(it, undo = true) } }
+
+    /**
+     * With the user's Bluetooth saver on (off by default, 0.12.0), asks Android for its low-power
+     * connection: the radio meets the pendant about 10 times a second instead of 20–30 and takes
+     * several audio packets each time. A request between the two radios, nothing is written to
+     * the pendant, which may refuse it. Not while the offline sync wants the speed.
+     */
+    private fun askPriority(g: BluetoothGatt, undo: Boolean = false) {
+        if (settings.bluetoothSaver && !settings.offlineSync) {
+            g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
+        } else if (undo) {
+            g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED)
+        }
     }
 
     // -- the two settings the user writes by hand (ADR 0005) ---------------------------------
@@ -670,8 +765,9 @@ class PendantBridge(
             lostNotifications = assembler.lostNotifications,
             lastAudioAt = now,
         )
-        // 50 notifications a second: the counters are pushed at most once a second.
-        if (now - lastAudioPush >= 1_000L) {
+        // 50 notifications a second: the counters are pushed at most once a second, and with no
+        // screen showing them only the 10 s tick speaks (0.12.0).
+        if (now - lastAudioPush >= (if (watched()) 1_000L else TICK_MS)) {
             lastAudioPush = now
             publish(status)
         }
@@ -697,6 +793,7 @@ class PendantBridge(
 
     private fun onTick() {
         val now = System.currentTimeMillis()
+        Usage.cpu(app)
         cutter.cutIfStale(now / 1000.0)?.let(::file)
         checkReadiness()
         if (mute.expireIfDue(now) == Mute.EndedBy.CAP) {
@@ -815,5 +912,8 @@ class PendantBridge(
         private const val TICK_MS = 10_000L
         /** How often the watchdog looks while a link is not ready (its window is 8 s). */
         private const val CHECK_MS = 2_000L
+        /** One look around for the pendant, and the pause between two when none is known yet. */
+        private const val SCAN_MS = 30_000L
+        private const val SCAN_PAUSE_MS = 30_000L
     }
 }

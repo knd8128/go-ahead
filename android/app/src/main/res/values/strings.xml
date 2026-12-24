@@ -210,7 +210,7 @@
     <string name="places_last">Last place saved: %1$s, %2$s \u00B7 %3$d in all</string>
     <string name="places_none_yet">Nothing saved yet. One is saved when a conversation starts, and then once per interval while it records.</string>
     <string name="places_location_off">Location is off on the phone, so no place can be saved.</string>
-    <string name="places_no_fix">The phone could not say where it is. It tries again in about a minute while it records.</string>
+    <string name="places_no_fix">The phone could not say where it is. It tries again in a few minutes while it records.</string>
     <string name="places_test">Save one now</string>
     <string name="places_every_label">While recording, save a point every</string>
     <string name="places_mode_label">Accuracy</string>
@@ -375,4 +375,32 @@
     <string name="links_none">No disconnections this week.</string>
     <string name="links_share">Share diagnosis</string>
     <string name="links_share_body">A text file with times and Android’s codes only, no audio or words.</string>
+
+    <!-- 0.12.0: battery, upload rhythm, letting go of what is in Drive -->
+    <string name="places_start_only">Only when it starts</string>
+    <string name="bluetooth_saver">Bluetooth battery saver</string>
+    <string name="bluetooth_saver_note">The phone talks to the pendant fewer times per second. If the audio starts to have gaps, turn it off.</string>
+    <string name="upload_now">Upload now</string>
+    <string name="upload_now_note">Uploads what has finished without waiting. It uses mobile data if there is no Wi-Fi.</string>
+    <string name="upload_now_offline">There is no connection. It uploads as soon as there is one.</string>
+    <string name="drive_wifi_only_note">It covers everything: audio, text and places. Only «Upload now», on Today, uses mobile data.</string>
+    <string name="drive_rhythm">When to upload</string>
+    <string name="drive_rhythm_each">After each conversation</string>
+    <string name="drive_rhythm_every">Every %1$d min</string>
+    <string name="drive_rhythm_charging">Only while charging</string>
+    <string name="keep_label">Delete from this phone the audio already in Drive</string>
+    <string name="keep_never">Never</string>
+    <string name="keep_days">After %1$d days</string>
+    <string name="keep_note">Before deleting a day it checks that its audio is still in your Drive. If anything is missing, that day stays here.</string>
+    <string name="keep_freed">Last time: %1$s, %2$s freed</string>
+    <string name="keep_title">Delete the audio %1$d days after it was recorded?</string>
+    <string name="keep_body">It stays in your Drive, and the text and places stay on this phone. Stretches where nobody speaks are not uploaded to Drive, so they are lost.</string>
+    <string name="keep_body_no_text">It stays in your Drive. Since transcription is off, those days no longer show in this app. Stretches where nobody speaks are not uploaded to Drive, so they are lost.</string>
+    <string name="keep_confirm">Delete automatically</string>
+    <string name="storage_all_in_drive">All this audio was copied to Drive. If you deleted it there, this is the only copy.</string>
+    <string name="storage_not_in_drive_one">%1$s is not complete in Drive. If you delete it, what is missing is lost.</string>
+    <string name="storage_not_in_drive">%1$d days are not complete in Drive (from %2$s to %3$s). If you delete them, what is missing is lost.</string>
+    <string name="storage_delete_safe">Delete only the days already copied to Drive</string>
+    <string name="step_drive_rhythm">Goes up with the next copy, every %1$d min</string>
+    <string name="step_drive_charging">Uploads while the phone charges</string>
 </resources>

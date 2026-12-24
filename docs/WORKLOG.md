@@ -3,6 +3,49 @@
 Newest first. Each entry: Done, Decided, Pending, Blocked, Notes. Public repo: no personal data
 in here (see `CLAUDE.md`).
 
+## 2026-12-24 — 0.12.0: battery, reconnects, and letting go of what is in Drive
+
+**Done** — A user's sixth round (register 2026-12-24), built as 0.12.0 (code 14), not released:
+- Speech gate: libopus through JNI (`src/main/cpp/`, `NativeOpus.kt`), ten chunks at a time, one
+  Silero per batch. CPU per 30 s chunk on an arm64 emulator: decode 252–275 → 14–15 ms, Silero
+  90–110 ms either way (ADR 0007 has the table).
+- `assembleRelease` is what users install from now on; every APK up to 0.11.0 was a debug build.
+- Bridge: `ReconnectPolicy.dropped` (5/15/30/60 s for a link that falls within a minute), 30 s
+  scans, a retry after a failed scan, status pushed every 10 s with no screen, a Bluetooth saver
+  switch (off).
+- Places: 60 min, «only when it starts», growing wait after a failed try. Chips wrap.
+- Drive: plans before asking for a token, rhythm, «Upload now», the deletion by hand says what is
+  not in Drive, the automatic deletion (ADR 0008), unique names within a minute, late audio reopens
+  its day, one shared ledger.
+- `Usage`: per-day counters in the diagnosis file.
+- `ReleaseTwelveTest`.
+
+Emulator (es-MX, synthetic voice, a test account's real Drive): 4 files copied on Wi-Fi; with Wi-Fi
+off and «Wi-Fi only» on, «Upload now» sent a new one over mobile data; the 7-day deletion waited for
+Wi-Fi, removed the day Drive still held and kept the day whose file was no longer there. The test
+folders went to that Drive's trash. 244 unit tests, from a clean build.
+
+A review of the uncommitted diff found nine defects, all fixed before the commit. The two that
+mattered: the automatic deletion took a stretch with speech and no text for silence, though it had
+never reached Drive; and a day folder deleted for good in Drive could fail every later copy run.
+Both cases were then run on the emulator against a real Drive: the wordless stretch went up on its
+own before its day left the phone, and the day with a folder that does not exist stayed while the
+run finished well. The others: late audio during a run, a slow upload ending after a deletion by
+hand, one place per connection instead of per conversation, «Upload now» retrying on mobile data,
+transcription turned off after choosing the deletion, rhythms running too often, and the 30 s scan
+stretching while the phone sleeps.
+
+**Decided** — ADRs 0007 and 0008, written by Claude for the maintainer to review. The upload rhythm keeps «after each conversation» as the
+default, so nothing changes for a user who touches nothing.
+
+**Pending** — Release and the answer to the user, on the maintainer's go. Battery on a real phone.
+The Bluetooth saver, the reconnect waits and the scan limits on a real pendant.
+
+**Blocked** — The cause of the 308 drops: it needs the user's diagnosis file.
+
+**Notes** — The debug build was suspected of the battery use and measured: on this path it made
+little difference.
+
 ## 2026-12-13 — 0.11.0: the place interval and a battery-saver mode
 
 **Done** — Abraham passed this on from another session; then, to «¿Publico la 0.11.0 y se la mando…? ¿También a

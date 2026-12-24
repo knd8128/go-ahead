@@ -1,10 +1,13 @@
 # Roadmap and decision register
 
-Living doc. Last revision: 2026-12-13. Dates are always absolute.
+Living doc. Last revision: 2026-12-24. Dates are always absolute.
 Legend: ✅ done · 🚧 in progress · 📐 designed, not started · ⏸ blocked on a third party
 
-## Priorities (2026-12-13)
+## Priorities (2026-12-24)
 
+0000. 0.12.0 (2026-12-24, built, not released): battery, reconnects, upload rhythm and letting go of
+   audio already in Drive (register below, ADRs 0007 and 0008). Next: release on the maintainer's go;
+   then a user's diagnosis file, which now also says what the app did each day.
 000. 0.11.0 (2026-12-13, released and sent to both users): the place interval and the battery-saver
    mode a user asked for (register below). Next: battery per mode on a real phone.
 00. 0.10.0 (2026-12-13, built, not released): the pendant's offline-storage sync behind a switch that
@@ -77,6 +80,39 @@ in common messaging and storage apps.
 
 Newest first. Every idea, decision, plan or "for later" is recorded here the same day — the "no"
 decisions too. Every bullet ends with `Status: agreed / proposed / discarded / done`.
+
+### 2026-12-24 — Sixth round: battery, drops and storage (0.11.0 → 0.12.0)
+
+A user with transcription off saw Go Ahead at 30.9 % of the phone's battery use, 308 drops in a week
+and 4.9 GB in 24 days, and asked six things.
+- **(1) What keeps the phone busy** — no wake lock, no scan of the stored files, no encoding (the
+  pendant sends Opus already). Found: the speech gate decoded every 30 s chunk through MediaCodec
+  with a new Silero session each time; the Drive copy asked Google for a token every few minutes
+  with nothing to send; the place file went up with every new point; a pendant scan had no end.
+  All four fixed (ADR 0007). Status: done; the effect on a real battery is not measured.
+- **(1) Per-day counters in the diagnosis file** ✅ — `recording/Usage.kt`. Status: done.
+- **(1) Low-power Bluetooth connection** — a switch, off: it may lose audio and has not run on a
+  real pendant. Status: done as a switch; on by default is proposed.
+- **(2) Growing wait between reconnects** ✅ — 5, 15, 30, 60 s for a link that falls within a minute
+  of coming up; a link that held reconnects at once, so a walk to another room loses nothing. The
+  cause of the 308 drops is unknown until the diagnosis file arrives. Status: done.
+- **(3) Location** ✅ — each request was already one-shot and cancelled at 20 s. New: 60 min and «only
+  when it starts», a growing wait after failed tries (it was every minute), chips on several lines.
+  «Only when it starts» follows the speech gate, since the pendant streams through silence.
+  Status: done.
+- **(4) «Wi-Fi only» covers every upload** ✅ — audio, text and places; a run already waiting when the
+  switch changed kept the old rule, fixed. «Upload now» on Today uses any network. Upload rhythm:
+  after each conversation (default, unchanged), 30 min, 60 min, while charging. Status: done.
+- **(5) Drive and the phone** — the phone is first and Drive is a copy; deleting in Drive deletes
+  nothing here and is not uploaded again unless that conversation changes, or the whole top folder
+  is deleted. Deleting by hand did not check Drive; the dialog now says which days are not complete
+  there and offers to delete only the others. Status: done.
+- **(6) Audio leaves the phone once in Drive** ✅ — 7, 14 or 30 days, off by default, checked against
+  Drive itself (ADR 0008). Status: done.
+- **Found on the way** ✅ — two pieces starting in the same minute shared a name in Drive and wrote
+  over each other on every run; audio brought home late to a finished day was never uploaded; the
+  published APKs were debug builds. Status: done.
+- Evicting audio when the disk is low: no, ADR 0003 stands. Status: discarded.
 
 ### 2026-12-13 — Where it was recorded: how often and how precisely (0.10.0 → 0.11.0)
 

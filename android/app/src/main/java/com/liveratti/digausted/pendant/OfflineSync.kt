@@ -155,6 +155,8 @@ class OfflineSync(
             val startMs = Math.round(chunk.startedAt * 1000)
             transcripts.addLate(store.dayOf(startMs), startMs)
             if (!synchronized(store) { store.file(chunk) }) ok = false
+            // A past day already all in Drive is no longer all in Drive (0.12.0).
+            com.liveratti.digausted.drive.DriveCopy.reopen(app, store.dayOf(startMs))
         }
         if (chunks.isNotEmpty()) {
             com.liveratti.digausted.transcription.SpeechMarker.onChunk(app)

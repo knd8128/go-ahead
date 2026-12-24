@@ -70,6 +70,11 @@ class PendantSettings(context: Context) {
         get() = prefs.getBoolean(KEY_OFFLINE_SYNC, false)
         set(value) { prefs.edit().putBoolean(KEY_OFFLINE_SYNC, value).apply() }
 
+    /** Android's low-power connection for the pendant (0.12.0). Off until a real pendant has shown it loses nothing. */
+    var bluetoothSaver: Boolean
+        get() = prefs.getBoolean(KEY_BLUETOOTH_SAVER, false)
+        set(value) { prefs.edit().putBoolean(KEY_BLUETOOTH_SAVER, value).apply() }
+
     fun loadLinks(): LinkLedger = LinkLedger.fromJson(prefs.getString(KEY_LINKS, null))
     fun saveLinks(ledger: LinkLedger) { prefs.edit().putString(KEY_LINKS, ledger.toJson()).apply() }
     fun loadMute(): Mute = Mute.fromJson(prefs.getString(KEY_MUTE, null))
@@ -97,6 +102,7 @@ class PendantSettings(context: Context) {
         private const val KEY_SINGLE_TAP = "singleTap"
         private const val KEY_TAP_PACKAGE = "tapPackage"
         private const val KEY_OFFLINE_SYNC = "offlineSync"
+        private const val KEY_BLUETOOTH_SAVER = "bluetoothSaver"
         const val LED_UNTOUCHED = -1
     }
 }

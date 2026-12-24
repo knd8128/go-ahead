@@ -62,12 +62,12 @@ and caveats: [docs/research/01-on-device-stt-android.md](docs/research/01-on-dev
 
 ## Build
 
-Requirements: JDK 21, Android SDK (compileSdk 37), an arm64 phone with Android 12+ (minSdk 31).
+Requirements: JDK 21, Android SDK (compileSdk 37), NDK 29.0.14206865 and CMake 3.31.6, an arm64 phone with Android 12+ (minSdk 31).
 
 ```bash
 cd android
-./gradlew --rerun-tasks testDebugUnitTest assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew --rerun-tasks testDebugUnitTest assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 `RecordingTest` decodes a generated file with `ffmpeg` if it is installed, and skips that check

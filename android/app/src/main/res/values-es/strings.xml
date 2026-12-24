@@ -189,7 +189,7 @@
     <string name="places_last">Último lugar guardado: %1$s, %2$s \u00B7 %3$d en total</string>
     <string name="places_none_yet">Todavía no se guarda ninguno. Se guarda uno cuando inicia una conversación y otro cada vez que pasa el tiempo elegido mientras graba.</string>
     <string name="places_location_off">La ubicación del celular está apagada, así que no se puede guardar el lugar.</string>
-    <string name="places_no_fix">El celular no pudo decir dónde está. Lo intenta otra vez en un minuto mientras grabe.</string>
+    <string name="places_no_fix">El celular no pudo decir dónde está. Lo intenta otra vez en unos minutos mientras grabe.</string>
     <string name="places_test">Guardar uno ahora</string>
     <string name="places_every_label">Mientras graba, guardar un punto cada</string>
     <string name="places_mode_label">Precisión</string>
@@ -354,4 +354,32 @@
     <string name="links_none">Ninguna desconexión esta semana.</string>
     <string name="links_share">Compartir diagnóstico</string>
     <string name="links_share_body">Un archivo de texto solo con horas y códigos de Android, sin audio ni palabras.</string>
+
+    <!-- 0.12.0: battery, upload rhythm, letting go of what is in Drive -->
+    <string name="places_start_only">Solo al iniciar</string>
+    <string name="bluetooth_saver">Ahorro de batería en Bluetooth</string>
+    <string name="bluetooth_saver_note">El celular se comunica con el collar menos veces por segundo. Si el audio empieza a tener cortes, apágalo.</string>
+    <string name="upload_now">Subir ahora</string>
+    <string name="upload_now_note">Sube lo que ya terminó, sin esperar. Usa datos móviles si no hay Wi-Fi.</string>
+    <string name="upload_now_offline">No hay conexión. Se sube en cuanto haya.</string>
+    <string name="drive_wifi_only_note">Aplica a todo: audio, texto y ubicaciones. Solo «Subir ahora», en Hoy, usa datos móviles.</string>
+    <string name="drive_rhythm">Cuándo subir</string>
+    <string name="drive_rhythm_each">Al terminar cada conversación</string>
+    <string name="drive_rhythm_every">Cada %1$d min</string>
+    <string name="drive_rhythm_charging">Solo al cargar</string>
+    <string name="keep_label">Eliminar de este celular el audio que ya está en Drive</string>
+    <string name="keep_never">Nunca</string>
+    <string name="keep_days">A los %1$d días</string>
+    <string name="keep_note">Antes de eliminar un día revisa que su audio siga en tu Drive. Si falta algo, ese día se queda aquí.</string>
+    <string name="keep_freed">Última vez: %1$s, se liberaron %2$s</string>
+    <string name="keep_title">¿Eliminar el audio %1$d días después de grabarlo?</string>
+    <string name="keep_body">Se queda en tu Drive, y el texto y las ubicaciones se quedan en este celular. Los tramos donde nadie habla no se suben a Drive, así que se pierden.</string>
+    <string name="keep_body_no_text">Se queda en tu Drive. Como la transcripción está apagada, esos días ya no aparecen en esta app. Los tramos donde nadie habla no se suben a Drive, así que se pierden.</string>
+    <string name="keep_confirm">Eliminar automáticamente</string>
+    <string name="storage_all_in_drive">Todo este audio ya se copió a Drive. Si allá lo eliminaste, esta es la única copia.</string>
+    <string name="storage_not_in_drive_one">El %1$s no está completo en Drive. Si lo eliminas, lo que falta se pierde.</string>
+    <string name="storage_not_in_drive">%1$d días no están completos en Drive (del %2$s al %3$s). Si los eliminas, lo que falta se pierde.</string>
+    <string name="storage_delete_safe">Eliminar solo los días que ya se copiaron a Drive</string>
+    <string name="step_drive_rhythm">Se sube en la siguiente copia, cada %1$d min</string>
+    <string name="step_drive_charging">Se sube mientras el celular se carga</string>
 </resources>

@@ -11,6 +11,8 @@ superseded by a new ADR, and the status notes it here.
 | 0004 | [Transcription is a resumable per-day segment log; conversations are read from it](0004-transcription-is-a-resumable-segment-log.md) | accepted |
 | 0005 | [The app writes two settings to the pendant: the LED and the buzz](0005-the-app-writes-two-settings-to-the-pendant.md) | accepted |
 | 0006 | [The app brings home the pendant's offline audio, when the user turns it on](0006-the-app-brings-home-the-pendants-offline-audio.md) | accepted |
+| 0007 | [The speech gate decodes with libopus, in batches, and users install a release build](0007-the-speech-gate-decodes-with-libopus-in-batches.md) | accepted |
+| 0008 | [Audio already in Drive can leave the phone by itself, if the user asks for it](0008-audio-in-drive-can-leave-the-phone.md) | accepted |
 
 Follow-ups of 2026-12-02 (0.5.0, the second round of user feedback): ADR 0001 covers the phone's
 own microphone and the place a conversation started, ADR 0003 the deletion the user asks for by

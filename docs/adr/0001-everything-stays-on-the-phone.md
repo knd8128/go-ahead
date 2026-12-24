@@ -174,3 +174,12 @@ A failed upload now records Drive's HTTP code (0 = no answer), which the convers
 shows, and the user can clear the failure and ask for a run from there. The decision of this ADR
 is unchanged: the copy is still the user's own Drive, opt-in, from the phone; the link diagnosis
 added in the same release leaves the phone only as a file the user shares by hand.
+
+## Follow-up (2026-12-24, 0.12.0)
+
+The Drive copy gains a rhythm the user picks (after each conversation, every 30 or 60 min, only
+while charging) and «Upload now» on Today, which goes out on any network even with «Wi-Fi only» on:
+that tap is the user's own decision for that upload. Every other upload, the place file included,
+follows «Wi-Fi only», checked again when the run starts. A run with nothing to send no longer talks
+to Google at all. The app also counts its own work per day; those numbers stay on the phone and
+leave only inside the diagnosis file the user shares.

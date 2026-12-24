@@ -17,6 +17,8 @@ interface SpeechGate {
     /** The stream ended: whatever speech is open becomes a cut. */
     fun flush()
     fun poll(): Cut?
+    /** Forgets everything heard, so one gate can hear chunks that do not follow one another. */
+    fun reset() {}
     fun release()
 }
 

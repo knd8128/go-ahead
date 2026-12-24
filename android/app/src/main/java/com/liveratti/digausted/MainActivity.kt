@@ -37,6 +37,7 @@ import com.liveratti.digausted.transcription.ConversationOptions
 import com.liveratti.digausted.transcription.DayRecord
 import com.liveratti.digausted.transcription.Days
 import com.liveratti.digausted.transcription.PauseWindows
+import com.liveratti.digausted.transcription.SpeechMarker
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,7 +49,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -113,6 +113,7 @@ import com.liveratti.digausted.recording.MicService
 import com.liveratti.digausted.recording.PlaceRules
 import com.liveratti.digausted.recording.Places
 import com.liveratti.digausted.recording.Purge
+import com.liveratti.digausted.recording.Usage
 import com.liveratti.digausted.transcription.TimeWindow
 import com.liveratti.digausted.transcription.TimeWindows
 import com.liveratti.digausted.ui.Appearance
@@ -201,6 +202,9 @@ class MainActivity : ComponentActivity() {
     private val pauseWindows = mutableStateOf(listOf<TimeWindow>())
     private val ledLevel = mutableIntStateOf(-1)
     private val vibratePendant = mutableStateOf(false)
+    private val bluetoothSaver = mutableStateOf(false)
+    /** «Upload now» was tapped with no connection at all: said until a copy runs. */
+    private val uploadOffline = mutableStateOf(false)
     private val offlineSync = mutableStateOf(false)
     private val vibratePhone = mutableStateOf(false)
     private val singleTap = mutableStateOf(SingleTap.NOTHING)
@@ -260,11 +264,26 @@ class MainActivity : ComponentActivity() {
 
     private val onDisk = mutableStateOf(Purge.OnDisk(null, null, 0, 0))
     private val confirmingPurge = mutableStateOf<Purge.Taken?>(null)
+    /** Of the days about to go, those not all in Drive; null when the copy is off. */
+    private val purgeMissing = mutableStateOf<List<String>?>(null)
+    /** The days the user picked for the automatic deletion, until the dialog answers (ADR 0008). */
+    private val confirmingKeep = mutableStateOf<Int?>(null)
     private val purgeMessage = mutableStateOf<String?>(null)
 
     private val drive = mutableStateOf(DriveCopy.State())
     private val driveMessage = mutableStateOf<String?>(null)
-    private val onDrive: (DriveCopy.State) -> Unit = { s -> main.post { drive.value = s } }
+    private val onDrive: (DriveCopy.State) -> Unit = { s ->
+        main.post {
+            val ended = drive.value.running && !s.running
+            drive.value = s
+            if (s.running) uploadOffline.value = false
+            // What went up shows now, and not with the next chunk.
+            if (ended) {
+                readTranscripts()
+                readDisk()
+            }
+        }
+    }
 
     /** Google's own consent screen for the Drive copy; it comes back here with the grant. */
     private val authorizeDrive = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
@@ -356,6 +375,8 @@ class MainActivity : ComponentActivity() {
         read()
         readTranscripts(full = true)
         readDisk()
+        // The gate hears in batches (0.12.0): the last minutes are heard now that someone looks.
+        SpeechMarker.soon(this)
         PendantService.sync(this)
     }
 
@@ -667,6 +688,12 @@ class MainActivity : ComponentActivity() {
             .addOnFailureListener { driveMessage.value = getString(R.string.drive_not_connected) }
     }
 
+    /** «Upload now» on Today: any network, no waiting (0.12.0). */
+    private fun uploadNow() {
+        uploadOffline.value = getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork == null
+        DriveJob.force(this)
+    }
+
     private fun driveAuthorized(r: AuthorizationResult) {
         if (r.accessToken == null || !r.grantedScopes.contains(DriveCopy.SCOPE)) {
             driveMessage.value = getString(R.string.drive_not_connected)
@@ -752,6 +779,13 @@ class MainActivity : ComponentActivity() {
         ChargingJob.setTranscribeHere(this, on)
         transcribeHere.value = on
         if (!on) transcription.cancel()
+        // «The text stays here» was said with transcription on, and it no longer holds for the
+        // audio still waiting for it: the automatic deletion stops until the user agrees again.
+        val keep = DriveCopy.state(this).keepDays
+        if (!on && keep > 0) {
+            DriveCopy.setKeepDays(this, 0)
+            confirmingKeep.value = keep
+        }
         // The days read so far were split by the other source (segments or the speech gate).
         loaded.value = emptyMap()
         readTranscripts(full = true)
@@ -800,11 +834,20 @@ class MainActivity : ComponentActivity() {
             val taken = synchronized(host.store) {
                 Purge.weigh(pick((host.store.days() + transcription.transcripts.days()).distinct()), host.store)
             }
+            val missing = DriveCopy.missing(this, taken.days)
             main.post {
+                purgeMissing.value = missing
                 if (taken.days.isEmpty()) purgeMessage.value = getString(R.string.storage_nothing_there)
                 else confirmingPurge.value = taken
             }
         }
+    }
+
+    /** Only the days that are all in Drive; the others stay on the phone (0.12.0). */
+    private fun purgeSafe(taken: Purge.Taken) {
+        val safe = taken.days - purgeMissing.value.orEmpty().toSet()
+        confirmingPurge.value = null
+        if (safe.isNotEmpty()) purge(Purge.Taken(safe, 0L))
     }
 
     private fun purge(taken: Purge.Taken) {
@@ -813,7 +856,9 @@ class MainActivity : ComponentActivity() {
         transcription.cancel()
         stopSelecting()
         io.execute {
+            DriveCopy.freed(this, taken.days)
             val gone = synchronized(host.store) { Purge.delete(taken.days, host.store, transcription.transcripts) }
+            DriveCopy.freed(this, gone.days)
             val places = Places.of(this).log
             gone.days.forEach { places.deleteDay(it) }
             main.post {
@@ -835,6 +880,7 @@ class MainActivity : ComponentActivity() {
         cap.value = host.settings.muteCapMinutes
         ledLevel.intValue = host.settings.ledLevel
         vibratePendant.value = host.settings.vibratePendant
+        bluetoothSaver.value = host.settings.bluetoothSaver
         offlineSync.value = host.settings.offlineSync
         vibratePhone.value = host.settings.vibratePhone
         singleTap.value = host.settings.singleTap
@@ -972,8 +1018,14 @@ class MainActivity : ComponentActivity() {
         }
         if (confirmingForget.value) ForgetDialog()
         if (pickingApp.value) AppPicker()
+        confirmingKeep.value?.let { k -> KeepDialog(k) }
         confirmingPurge.value?.let { taken ->
-            PurgeDialog(taken, { day -> shortDate(day) }, onCancel = { confirmingPurge.value = null }, onDelete = { purge(taken) })
+            PurgeDialog(
+                taken, purgeMissing.value, { day -> shortDate(day) },
+                onCancel = { confirmingPurge.value = null },
+                onDelete = { purge(taken) },
+                onDeleteSafe = { purgeSafe(taken) },
+            )
         }
         if (askingWindow.value) {
             val custom = stringResource(R.string.window_custom_name)
@@ -1199,11 +1251,22 @@ class MainActivity : ComponentActivity() {
                     Text(stringResource(R.string.summary_waiting, duration(waiting)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
                 }
                 if (drive.value.on) {
+                    val d = drive.value
                     val marks = list.map { upload(it) }
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Tally(Palette.Ok, marks.count { it == Upload.DONE }, stringResource(R.string.summary_uploaded))
                         Tally(Palette.Pending, marks.count { it == Upload.PENDING }, stringResource(R.string.summary_pending))
                         Tally(Palette.Failed, marks.count { it == Upload.FAILED }, stringResource(R.string.summary_failed))
+                    }
+                    if (d.running) {
+                        Text(stringResource(R.string.drive_copying), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                    } else if (!d.needsSignIn) {
+                        SmallButton(stringResource(R.string.upload_now)) { uploadNow() }
+                        Text(
+                            stringResource(if (uploadOffline.value) R.string.upload_now_offline else R.string.upload_now_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.Meta,
+                        )
                     }
                 }
                 TextButton(
@@ -1659,6 +1722,7 @@ class MainActivity : ComponentActivity() {
         val marks = uploads.value
         val base = driveBase(item)
         val due = item.endMs + split + wait
+        val rhythm = d.rhythm.minutes * 60_000L
         val (driveStep, driveSaid) = when {
             !d.on -> Step.OFF to stringResource(R.string.step_drive_off)
             marks.uploaded(item.day, "$base.ogg") -> Step.DONE to marks.uploadedAt(item.day, "$base.ogg").let { at ->
@@ -1667,12 +1731,14 @@ class MainActivity : ComponentActivity() {
             now - item.endMs < split -> Step.WAITING to stringResource(R.string.step_drive_open)
             marks.failed(item.day, "$base.ogg") -> Step.FAILED to driveFailure(marks.failureCode(item.day, "$base.ogg"))
             d.needsSignIn -> Step.FAILED to stringResource(R.string.step_drive_sign_in)
+            d.running && now >= due -> Step.WAITING to stringResource(R.string.step_drive_running)
+            d.rhythm == DriveCopy.Rhythm.CHARGING -> Step.WAITING to stringResource(R.string.step_drive_charging)
+            d.rhythm.minutes > 0 && now < due + rhythm -> Step.WAITING to stringResource(R.string.step_drive_rhythm, d.rhythm.minutes)
             now < due -> Step.WAITING to stringResource(R.string.step_drive_at, clock(due))
-            d.running -> Step.WAITING to stringResource(R.string.step_drive_running)
             d.wifiOnly -> Step.WAITING to stringResource(R.string.step_drive_queue_wifi)
             else -> Step.WAITING to stringResource(R.string.step_drive_queue)
         }
-        val overdue = driveStep == Step.WAITING && now > due + 5 * 60_000L && !d.running
+        val overdue = driveStep == Step.WAITING && now > due + rhythm + 5 * 60_000L && !d.running
         val canRetryUpload = d.on && !d.needsSignIn && (driveStep == Step.FAILED || overdue)
         val canTranscribe = item.conversation == null && transcribeHere.value && modelAvailable.value && idle
 
@@ -1834,7 +1900,14 @@ class MainActivity : ComponentActivity() {
                 "phone ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.SDK_INT}",
                 "split ${splitMinutes.intValue} min, upload wait ${uploadMinutes.intValue} min, transcription ${if (transcribeHere.value) "on" else "off"}",
             )
-            val text = LinkReport.text(records, rows, System.currentTimeMillis(), ZoneId.systemDefault(), header)
+            val d = DriveCopy.state(this)
+            val spent = listOf(
+                "drive ${if (d.on) "on" else "off"}, wifi only ${d.wifiOnly}, rhythm ${d.rhythm}, keep ${d.keepDays} days",
+                "places ${if (Places.enabled(this)) "every ${Places.everyMinutes(this)} min, ${Places.mode(this)}" else "off"}",
+                "bluetooth saver ${host.settings.bluetoothSaver}, offline sync ${host.settings.offlineSync}",
+                "what the app did each day:",
+            ) + Usage.lines(this).map { "  $it" }
+            val text = LinkReport.text(records, rows, System.currentTimeMillis(), ZoneId.systemDefault(), header + spent)
             val f = File(exportDir(), "go-ahead-link-report.txt").apply { writeText(text) }
             main.post { share(listOf(f), "text/plain") }
         }
@@ -2040,7 +2113,7 @@ class MainActivity : ComponentActivity() {
                 }
                 HorizontalDivider(color = Palette.Track)
                 Text(stringResource(R.string.places_mode_label), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chips {
                     for ((mode, label) in listOf(
                         PlaceRules.Mode.PRECISE to R.string.places_mode_precise,
                         PlaceRules.Mode.SAVER to R.string.places_mode_saver,
@@ -2116,9 +2189,19 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MinuteChips(choices: List<Int>, chosen: Int, onPick: (Int) -> Unit) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (m in choices) Chip(selected = chosen == m, onClick = { onPick(m) }, label = stringResource(R.string.duration_minutes, m))
+        Chips {
+            for (m in choices) {
+                val label = if (m == Places.START_ONLY) stringResource(R.string.places_start_only) else stringResource(R.string.duration_minutes, m)
+                Chip(selected = chosen == m, onClick = { onPick(m) }, label = label)
+            }
         }
+    }
+
+    /** A set of chips that goes on to the next line: in one scrolling row the last was cut off (0.12.0). */
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    @Composable
+    private fun Chips(content: @Composable () -> Unit) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 
     /** The pendant's light, its buzz and its single tap (asked for on 2026-12-06; ADR 0005). */
@@ -2152,6 +2235,13 @@ class MainActivity : ComponentActivity() {
             if (vibratePendant.value || vibratePhone.value) {
                 Text(stringResource(R.string.vibrate_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
             }
+            HorizontalDivider(color = Palette.Track)
+            SwitchRow(stringResource(R.string.bluetooth_saver), bluetoothSaver.value) {
+                host.settings.bluetoothSaver = it
+                bluetoothSaver.value = it
+                host.applyPriority()
+            }
+            Text(stringResource(R.string.bluetooth_saver_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
             HorizontalDivider(color = Palette.Track)
             // ADR 0006: off unless the user turns it on; it takes effect on the next connection.
             SwitchRow(stringResource(R.string.offline_sync), offlineSync.value) {
@@ -2283,6 +2373,38 @@ class MainActivity : ComponentActivity() {
                 }
                 HorizontalDivider(color = Palette.Track)
                 SwitchRow(stringResource(R.string.drive_wifi_only), d.wifiOnly) { DriveCopy.setWifiOnly(this@MainActivity, it) }
+                Text(stringResource(R.string.drive_wifi_only_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                HorizontalDivider(color = Palette.Track)
+                Text(stringResource(R.string.drive_rhythm), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+                Chips {
+                    for (r in DriveCopy.Rhythm.entries) {
+                        Chip(
+                            selected = d.rhythm == r,
+                            onClick = { DriveCopy.setRhythm(this@MainActivity, r) },
+                            label = when (r) {
+                                DriveCopy.Rhythm.EACH -> stringResource(R.string.drive_rhythm_each)
+                                DriveCopy.Rhythm.CHARGING -> stringResource(R.string.drive_rhythm_charging)
+                                else -> stringResource(R.string.drive_rhythm_every, r.minutes)
+                            },
+                        )
+                    }
+                }
+                HorizontalDivider(color = Palette.Track)
+                Text(stringResource(R.string.keep_label), style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+                Chips {
+                    for (k in DriveCopy.KEEP_DAYS) {
+                        Chip(
+                            selected = d.keepDays == k,
+                            onClick = { if (k == 0) DriveCopy.setKeepDays(this@MainActivity, 0) else confirmingKeep.value = k },
+                            label = if (k == 0) stringResource(R.string.keep_never) else stringResource(R.string.keep_days, k),
+                        )
+                    }
+                }
+                Text(stringResource(R.string.keep_note), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                if (d.freedAtMs > 0) {
+                    val day = dayLabel(java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(d.freedAtMs), ZoneId.systemDefault()).toString())
+                    Text(stringResource(R.string.keep_freed, day, Purge.size(d.freedBytes)), style = MaterialTheme.typography.bodySmall, color = Palette.Meta)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (d.needsSignIn) {
                         TextButton(onClick = { flipDrive(true) }, contentPadding = PaddingValues(0.dp)) {
@@ -2297,6 +2419,29 @@ class MainActivity : ComponentActivity() {
             }
             driveMessage.value?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Error) }
         }
+    }
+
+    /** The automatic deletion is asked once, with what goes and what stays (ADR 0008). */
+    @Composable
+    private fun KeepDialog(days: Int) {
+        AlertDialog(
+            onDismissRequest = { confirmingKeep.value = null },
+            containerColor = Palette.Card,
+            title = { Text(stringResource(R.string.keep_title, days), style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Text(
+                    stringResource(if (transcribeHere.value) R.string.keep_body else R.string.keep_body_no_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingKeep.value = null
+                    DriveCopy.setKeepDays(this, days)
+                }) { Text(stringResource(R.string.keep_confirm), color = Palette.Error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmingKeep.value = null }) { Text(stringResource(R.string.cancel), color = Palette.AccentDark) } },
+        )
     }
 
     @Composable

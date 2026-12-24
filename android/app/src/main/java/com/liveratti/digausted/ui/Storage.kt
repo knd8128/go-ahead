@@ -73,7 +73,15 @@ fun StorageCard(
 
 /** The one dialog that stands between a tap and audio that cannot come back. */
 @Composable
-fun PurgeDialog(taken: Purge.Taken, date: (String) -> String, onCancel: () -> Unit, onDelete: () -> Unit) {
+fun PurgeDialog(
+    taken: Purge.Taken,
+    /** Of [taken], the days not all in Drive; null when the copy is off and there is nothing to compare. */
+    missing: List<String>?,
+    date: (String) -> String,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+    onDeleteSafe: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onCancel,
         containerColor = Palette.Card,
@@ -93,6 +101,22 @@ fun PurgeDialog(taken: Purge.Taken, date: (String) -> String, onCancel: () -> Un
                         color = Palette.Meta,
                         modifier = Modifier.padding(end = 4.dp),
                     )
+                }
+                if (missing != null) {
+                    Text(
+                        when {
+                            missing.isEmpty() -> stringResource(R.string.storage_all_in_drive)
+                            missing.size == 1 -> stringResource(R.string.storage_not_in_drive_one, date(missing.first()))
+                            else -> stringResource(R.string.storage_not_in_drive, missing.size, date(missing.first()), date(missing.last()))
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (missing.isEmpty()) Palette.Meta else Palette.Error,
+                    )
+                    if (missing.isNotEmpty() && missing.size < taken.days.size) {
+                        TextButton(onClick = onDeleteSafe, contentPadding = PaddingValues(0.dp)) {
+                            Text(stringResource(R.string.storage_delete_safe), style = MaterialTheme.typography.labelLarge, color = Palette.AccentDark)
+                        }
+                    }
                 }
             }
         },

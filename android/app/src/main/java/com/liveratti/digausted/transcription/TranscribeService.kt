@@ -150,7 +150,7 @@ class ChargingJob : JobService() {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HERE, on).apply()
             schedule(context)
             // Off, the copy has audio to send that was waiting for text; on, it has text coming.
-            com.liveratti.digausted.drive.DriveJob.soon(context)
+            com.liveratti.digausted.drive.DriveJob.afterText(context)
         }
 
         /**

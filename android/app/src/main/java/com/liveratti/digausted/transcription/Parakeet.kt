@@ -84,6 +84,9 @@ class SileroGate(models: ModelFiles) : SpeechGate {
         return SpeechGate.Cut(s.start, s.samples)
     }
 
+    /** Forgets everything heard, so the next chunk starts as if through a new gate (0.12.0). */
+    override fun reset() = vad.reset()
+
     override fun release() = vad.release()
 
     private companion object {

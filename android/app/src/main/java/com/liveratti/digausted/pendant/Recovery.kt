@@ -165,12 +165,36 @@ class GattOps(private val clock: () -> Long) {
  * doubling, before trying again — and after [FAILURES_BEFORE_SCAN] in a row,
  * look for that SAME pendant by scan instead of insisting on the cached
  * address. ⚠️ It never changes WHICH pendant: only «Olvidar este collar» does.
+ *
+ * Since 0.12.0 it also spaces out a link that keeps falling ([dropped]) and says how long the
+ * passive wait lasts before one short look around ([passiveMs]).
  */
 class ReconnectPolicy {
     data class Plan(val delayMs: Long, val viaScan: Boolean)
 
     private var current = MIN_MS
     private var failures = 0
+    private var flaps = 0
+    private var passive = PASSIVE_MIN_MS
+
+    /**
+     * How long to wait before connecting again after a link that was up for [livedMs]. One that
+     * held for [STABLE_MS] is waited for at once: that is a walk to another room. One that fell
+     * sooner is at the edge of range, and each reconnect there is a whole discovery for a few
+     * seconds of audio: 5, 15, 30 and then 60 s (asked for by a user with 308 drops in a week).
+     */
+    fun dropped(livedMs: Long): Long {
+        if (livedMs >= STABLE_MS) {
+            flaps = 0
+            return 0L
+        }
+        val wait = FLAP_WAITS_MS[minOf(flaps, FLAP_WAITS_MS.lastIndex)]
+        flaps += 1
+        return wait
+    }
+
+    /** The next passive wait: 5 min, doubling up to 30, until the pendant is back. */
+    fun passiveMs(): Long = passive.also { passive = minOf(passive * 2, PASSIVE_MAX_MS) }
 
     fun failed(): Plan {
         failures += 1
@@ -182,12 +206,17 @@ class ReconnectPolicy {
     fun up() {
         current = MIN_MS
         failures = 0
+        passive = PASSIVE_MIN_MS
     }
 
     companion object {
         const val MIN_MS = 2_000L
         const val MAX_MS = 5 * 60_000L
         const val FAILURES_BEFORE_SCAN = 3
+        const val STABLE_MS = 60_000L
+        val FLAP_WAITS_MS = listOf(5_000L, 15_000L, 30_000L, 60_000L)
+        const val PASSIVE_MIN_MS = 5 * 60_000L
+        const val PASSIVE_MAX_MS = 30 * 60_000L
     }
 }
 

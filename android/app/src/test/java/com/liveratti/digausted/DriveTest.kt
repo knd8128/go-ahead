@@ -35,6 +35,7 @@ class DriveTest {
         val items = mutableMapOf<String, Triple<String, String?, ByteArray?>>() // id -> (name, parent, content)
         val calls = mutableListOf<String>()
         private var next = 0
+        override fun children(folder: String): Set<String> = emptySet()
         override fun createFolder(name: String, parent: String?): String =
             "id${next++}".also { items[it] = Triple(name, parent, null); calls += "folder $name" }
         override fun exists(id: String) = id in items

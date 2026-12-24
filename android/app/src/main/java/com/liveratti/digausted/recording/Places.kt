@@ -152,8 +152,29 @@ object PlaceRules {
     fun resumed(lastAudioEndMs: Long, startedAtMs: Long, splitMs: Long): Boolean =
         lastAudioEndMs == 0L || startedAtMs - lastAudioEndMs >= splitMs
 
-    fun due(resumed: Boolean, nowMs: Long, lastSampleMs: Long, everyMs: Long): Boolean =
-        resumed || nowMs - lastSampleMs >= everyMs
+    /**
+     * [everyMs] is [START_ONLY_MS] when the user wants one point per conversation and no more.
+     * [retryAtMs] is when a try that gave nothing may be repeated, 0 when none is owed.
+     */
+    fun due(resumed: Boolean, nowMs: Long, lastSampleMs: Long, everyMs: Long, retryAtMs: Long = 0L): Boolean =
+        resumed || nowMs - lastSampleMs >= everyMs || (retryAtMs > 0L && nowMs >= retryAtMs)
+
+    /** Whether speech at [startMs] opens a conversation, the one before it having ended at [lastEndMs]. */
+    fun opens(lastEndMs: Long, startMs: Long, splitMs: Long, ends: List<Long>): Boolean =
+        startMs > lastEndMs && (startMs - lastEndMs >= splitMs || ends.any { it in lastEndMs..startMs })
+
+    /** The interval that never comes round. */
+    const val START_ONLY_MS = Long.MAX_VALUE
+
+    /**
+     * How long to wait after [failures] tries in a row gave nothing: 1, 2, 4… minutes, never
+     * longer than the interval nor than [MAX_RETRY_MS]. A phone that cannot be located (indoors,
+     * no Wi-Fi) used to be asked every minute for as long as it stayed there (0.12.0).
+     */
+    fun retryMs(failures: Int, everyMs: Long): Long =
+        minOf(Places.RETRY_MS shl (failures - 1).coerceIn(0, 10), maxOf(everyMs, Places.RETRY_MS), MAX_RETRY_MS)
+
+    private const val MAX_RETRY_MS = 30 * 60_000L
 
     /**
      * How old a fix the phone already holds may be and still count as the place. Precise mode only
@@ -191,7 +212,10 @@ object PlaceRules {
  *
  * ⚠️ A switch that is on and writes nothing is a defect, not a quiet state (2026-12-02): every
  * try is remembered ([status]) so the screen can say when the last fix was and why there is
- * none, and a try that fails is retried in [RETRY_MS] instead of waiting out the interval.
+ * none, and a try that fails is retried sooner than the interval ([PlaceRules.retryMs]).
+ *
+ * Nothing stays subscribed: each fix is one `getCurrentLocation`, which Android ends by itself
+ * when it answers, and which is cancelled here after [WAIT_MS] when it does not.
  */
 class Places private constructor(context: Context) {
     private val app = context.applicationContext
@@ -199,6 +223,9 @@ class Places private constructor(context: Context) {
 
     @Volatile private var lastSampleMs = 0L
     @Volatile private var lastAudioEndMs = 0L
+    @Volatile private var lastSpeechEndMs = 0L
+    @Volatile private var retryAtMs = 0L
+    @Volatile private var failures = 0
     @Volatile private var asking = false
 
     fun enabled(): Boolean = enabled(app)
@@ -217,7 +244,27 @@ class Places private constructor(context: Context) {
         val resumed = PlaceRules.resumed(lastAudioEndMs, startedAtMs, split)
         lastAudioEndMs = endedAtMs
         val now = System.currentTimeMillis()
-        if (PlaceRules.due(resumed, now, lastSampleMs, everyMs(app))) sample(now)
+        if (PlaceRules.due(resumed, now, lastSampleMs, everyMs(app), retryAtMs)) sample(now)
+    }
+
+    /**
+     * What the speech gate has just heard, for «only when it starts»: the pendant streams through
+     * silence, so the audio alone shows no start and the whole day would get one point. A
+     * conversation starts when someone talks after the user's split of silence, or after the
+     * double tap that ended the one before ([ends]).
+     */
+    fun onSpeech(stretches: List<Pair<Long, Long>>, ends: List<Long>) {
+        val split = com.liveratti.digausted.transcription.ConversationOptions.splitMs(app)
+        val now = System.currentTimeMillis()
+        var started = 0L
+        for ((a, b) in stretches.sortedBy { it.first }) {
+            if (PlaceRules.opens(lastSpeechEndMs, a, split, ends)) started = a
+            lastSpeechEndMs = maxOf(lastSpeechEndMs, b)
+        }
+        if (!startOnly(app) || started == 0L || now - started > FRESH_START_MS) return
+        // The audio itself had just started, and its point is already taken.
+        if (lastSampleMs >= started - split) return
+        sample(now)
     }
 
     /**
@@ -243,6 +290,7 @@ class Places private constructor(context: Context) {
             return
         }
         lastSampleMs = now
+        retryAtMs = 0L
         // Saver mode: what the phone already holds, if it is no older than the interval, is the
         // place, and nothing is woken to measure it again.
         if (mode == PlaceRules.Mode.SAVER) {
@@ -253,6 +301,7 @@ class Places private constructor(context: Context) {
             }
         }
         asking = true
+        Usage.add(app, Usage.PLACE_ASKS)
         remember(null, now)
         try {
             // ⚠️ A provider can simply never answer (it does on an emulator, and indoors on a
@@ -297,6 +346,7 @@ class Places private constructor(context: Context) {
         asking = false
         val fix = location ?: lastKnown(manager)
         if (fix != null) {
+            failures = 0
             log.add(Place(fix.time.takeIf { it > 0 } ?: now, fix.latitude, fix.longitude, fix.accuracy))
             remember(Reason.OK, now)
             then?.invoke(Reason.OK)
@@ -316,9 +366,11 @@ class Places private constructor(context: Context) {
         null
     }
 
-    /** A try that gave nothing is tried again soon, rather than once every interval. */
+    /** A try that gave nothing is tried again before the interval, each time waiting longer. */
     private fun retrySoon(now: Long) {
-        lastSampleMs = now - (everyMs(app) - RETRY_MS).coerceAtLeast(0L)
+        failures += 1
+        lastSampleMs = now
+        retryAtMs = now + PlaceRules.retryMs(failures, everyMs(app))
     }
 
     private fun remember(reason: Reason?, now: Long) {
@@ -364,8 +416,11 @@ class Places private constructor(context: Context) {
         private const val KEY_EVERY = "every_minutes"
         private const val KEY_MODE = "mode"
 
+        /** One point when a conversation starts and none after it (0.12.0). */
+        const val START_ONLY = 0
+
         /** The intervals the user can pick: a fix at most this often while audio keeps coming. */
-        val EVERY_MINUTES = listOf(1, 2, 5, 10, 15, 30)
+        val EVERY_MINUTES = listOf(1, 2, 5, 10, 15, 30, 60, START_ONLY)
         const val DEFAULT_EVERY_MINUTES = 10
         val DEFAULT_MODE = PlaceRules.Mode.PRECISE
 
@@ -377,7 +432,13 @@ class Places private constructor(context: Context) {
             if (minutes in EVERY_MINUTES) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_EVERY, minutes).apply()
         }
 
-        fun everyMs(context: Context): Long = everyMinutes(context) * 60_000L
+        fun startOnly(context: Context): Boolean = enabled(context) && everyMinutes(context) == START_ONLY
+
+        /** A start heard later than this is history (the gate catching up), not where the phone is now. */
+        private const val FRESH_START_MS = 10 * 60_000L
+
+        fun everyMs(context: Context): Long =
+            everyMinutes(context).let { if (it == START_ONLY) PlaceRules.START_ONLY_MS else it * 60_000L }
 
         fun mode(context: Context): PlaceRules.Mode =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MODE, null)

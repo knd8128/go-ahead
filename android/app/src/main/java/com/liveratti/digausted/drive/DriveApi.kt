@@ -19,6 +19,9 @@ interface DriveApi {
     /** Whether [id] still exists and is not in the trash. */
     fun exists(id: String): Boolean
 
+    /** The ids of the files inside [folder] that are not in the trash; none when the folder is gone. */
+    fun children(folder: String): Set<String>
+
     /** Uploads [file] as a new file [name] inside [parent]. Returns its id. */
     fun create(name: String, parent: String, mime: String, file: File): String
 
@@ -58,6 +61,25 @@ class HttpDrive(
             !JSONObject(body(c)).optBoolean("trashed", false)
         } catch (e: DriveError) {
             if (e.code == 404) false else throw e
+        }
+    }
+
+    override fun children(folder: String): Set<String> {
+        val out = mutableSetOf<String>()
+        val q = java.net.URLEncoder.encode("'$folder' in parents and trashed = false", "UTF-8").replace("+", "%20")
+        var page = ""
+        while (true) {
+            val url = "$base/drive/v3/files?q=$q&pageSize=1000&fields=nextPageToken,files(id)" +
+                if (page.isEmpty()) "" else "&pageToken=" + java.net.URLEncoder.encode(page, "UTF-8")
+            // A folder deleted for good answers 404, and holds nothing.
+            val answer = try {
+                JSONObject(body(open("GET", url)))
+            } catch (e: DriveError) {
+                if (e.code == 404) return emptySet() else throw e
+            }
+            answer.optJSONArray("files")?.let { a -> for (i in 0 until a.length()) out += a.getJSONObject(i).getString("id") }
+            page = answer.optString("nextPageToken")
+            if (page.isEmpty()) return out
         }
     }
 

@@ -60,3 +60,8 @@ anything to make room.**
   is not a `yyyy-MM-dd` day of the store.
 - **A chunk may come from the phone's own microphone**, with the same name and layout; the tag
   `ENCODER` says which source wrote it. See the ADR 0001 follow-up of the same date.
+
+## Follow-up (2026-12-24, 0.12.0)
+
+Point 3 gets one exception, off by default: ADR 0008 lets the user have the audio already confirmed
+in Drive leave the phone after 7, 14 or 30 days. Low disk still deletes nothing.

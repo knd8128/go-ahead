@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- 0.12.0: held for the 5–60 s between a drop of the pendant's link and the next try, and
+         never otherwise: a sleeping phone would stretch those seconds into minutes. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- The pendant's BLE link. Asked only when the user turns «Usar el collar» on
          (MainActivity). `neverForLocation`: the scan only looks for the pendant's audio
          service, so no location permission is ever involved. -->

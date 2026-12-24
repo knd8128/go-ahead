@@ -134,6 +134,7 @@ class ReleaseSevenTest {
         var fail = true
         private var n = 0
         override fun exists(id: String) = true
+        override fun children(folder: String): Set<String> = emptySet()
         override fun createFolder(name: String, parent: String?) = "f${n++}"
         override fun create(name: String, parent: String, mime: String, file: File): String {
             if (fail) throw DriveError(500, "boom")
